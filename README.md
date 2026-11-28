@@ -1,7 +1,49 @@
-# IC3SWEDEN.SE — Storefront
+# IC3SWEDEN.SE — Storefront and shop
 
-Headless Next.js 14 storefront for IC3SWEDEN, powered by Shopify's Storefront
-API, Three.js / React Three Fiber, Framer Motion, and Tailwind CSS.
+Next.js 14 storefront for IC3SWEDEN (Three.js / React Three Fiber, Framer
+Motion, Tailwind CSS) with two interchangeable shop backends: Shopify's
+Storefront API, or the site's own self-hosted shop.
+
+## Two ways to run the shop
+
+The site can run on either of two backends, chosen by one environment
+variable (`NEXT_PUBLIC_SHOP_BACKEND`, see `src/lib/backend.ts`):
+
+- **`shopify`** (default) — products and checkout come from Shopify, as
+  described further down.
+- **`own`** — the site's own shop: Postgres database, on-site checkout
+  (Mollie: Swish, card, Klarna), order pipeline with automatic PostNord
+  labels, transactional e-mail, and a full back office at `/admin`.
+
+The own shop is documented in **[docs/egen-butik.md](docs/egen-butik.md)**
+(Swedish): how it works, what accounts it needs, the cut-over checklist and
+the daily routine.
+
+### Run the own shop locally (no accounts needed)
+
+```bash
+createdb ic3_dev && createdb ic3_test     # local Postgres
+cp .env.example .env.local                # then set, at minimum:
+#   DATABASE_URL=postgres://localhost:5432/ic3_dev
+#   NEXT_PUBLIC_SHOP_BACKEND=own
+#   NEXT_PUBLIC_SITE_URL=http://localhost:3000
+#   PAYMENT_PROVIDER=dev        ← simulated payments
+#   SHIPPING_MODE=simulated     ← dummy labels
+#   ADMIN_PASSWORD=…  ADMIN_SESSION_SECRET=…
+npm run db:migrate
+SEED_STOCK=40 npm run db:seed
+npm run db:demo                           # optional: example orders
+npm run dev
+npm test                                  # order pipeline against ic3_test
+```
+
+| Script | Does |
+|---|---|
+| `npm run db:generate` | Create a migration from changes in `src/server/db/schema.ts` |
+| `npm run db:migrate` | Apply migrations to `DATABASE_URL` |
+| `npm run db:seed` | Create/refresh the product (never overwrites existing stock) |
+| `npm run db:demo` | Fill a *local* database with example orders |
+| `npm test` | Run the test suite |
 
 ## What's in the repo
 

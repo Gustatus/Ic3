@@ -53,7 +53,8 @@ async function getAccessToken(): Promise<string> {
   return json.access_token;
 }
 
-async function adminGraphql<T>(
+/** Exported for the one-off import into the shop's own database. */
+export async function adminGraphql<T>(
   query: string,
   variables: Record<string, unknown> = {},
 ): Promise<T> {
@@ -125,12 +126,34 @@ function assertNoUserErrors(
   }
 }
 
+/** Taggar vi sätter på kunder. Ändras de här måste vyn i /admin följa med. */
+export const TAGS = {
+  newsletter: "nyhetsbrev",
+  club: "ic3-klubb",
+  contact: "kontaktformular",
+} as const;
+
+/** Var anmälan gjordes — styr vilka taggar kunden får. */
+export type SignupSource = "nyhetsbrev" | "klubb";
+
+function tagsForSource(source: SignupSource): string[] {
+  // Klubbmedlemmar är alltid även nyhetsbrevsprenumeranter — det är samma
+  // utskick. Taggen ic3-klubb är det som ger tidig access.
+  return source === "klubb"
+    ? [TAGS.newsletter, TAGS.club]
+    : [TAGS.newsletter];
+}
+
 /**
- * Newsletter signup → Shopify customer with email marketing consent
- * (single opt-in) and the "nyhetsbrev" tag. Idempotent for repeat signups.
+ * Nyhetsbrev/klubbanmälan → Shopify-kund med marknadsföringssamtycke
+ * (single opt-in) och rätt taggar. Idempotent vid upprepade anmälningar.
  */
-export async function upsertNewsletterSubscriber(email: string): Promise<void> {
+export async function upsertNewsletterSubscriber(
+  email: string,
+  source: SignupSource = "nyhetsbrev",
+): Promise<void> {
   const existing = await findCustomerByEmail(email);
+  const wantedTags = tagsForSource(source);
   const consent = {
     marketingState: "SUBSCRIBED",
     marketingOptInLevel: "SINGLE_OPT_IN",
@@ -157,7 +180,8 @@ export async function upsertNewsletterSubscriber(email: string): Promise<void> {
       "consent update",
       data.customerEmailMarketingConsentUpdate.userErrors,
     );
-    if (!existing.tags.includes("nyhetsbrev")) {
+    const missingTags = wantedTags.filter((t) => !existing.tags.includes(t));
+    if (missingTags.length) {
       const tagData = await adminGraphql<{
         tagsAdd: { userErrors: { message: string }[] };
       }>(
@@ -170,7 +194,7 @@ export async function upsertNewsletterSubscriber(email: string): Promise<void> {
             }
           }
         `,
-        { id: existing.id, tags: ["nyhetsbrev"] },
+        { id: existing.id, tags: missingTags },
       );
       assertNoUserErrors("tag add", tagData.tagsAdd.userErrors);
     }
@@ -198,7 +222,7 @@ export async function upsertNewsletterSubscriber(email: string): Promise<void> {
     {
       input: {
         email,
-        tags: ["nyhetsbrev"],
+        tags: wantedTags,
         emailMarketingConsent: consent,
       },
     },
@@ -287,4 +311,256 @@ export async function recordContactMessage(input: {
     },
   );
   assertNoUserErrors("customer create", data.customerCreate.userErrors);
+}
+
+/* -------------------------------------------------------------------------
+ * Läsning för /admin — hela kundbilden på ett ställe.
+ *
+ * Varje sektion hämtas för sig och fångar sitt eget fel, så att en saknad
+ * behörighet (t.ex. read_orders) inte släcker hela sidan utan bara visar vad
+ * som behöver åtgärdas i Shopify.
+ * ---------------------------------------------------------------------- */
+
+export type AdminOrder = {
+  name: string;
+  createdAt: string;
+  total: string;
+  currency: string;
+  financialStatus: string;
+  fulfillmentStatus: string;
+  customerName: string;
+  email: string | null;
+  city: string | null;
+  tracking: { number: string; url: string | null; company: string | null }[];
+};
+
+export type AdminCustomer = {
+  id: string;
+  email: string | null;
+  name: string;
+  createdAt: string;
+  tags: string[];
+  orders: number;
+  spent: number;
+  currency: string;
+  subscribed: boolean;
+  note: string | null;
+};
+
+export type ContactMessage = {
+  customerName: string;
+  email: string | null;
+  /** Första raden i noteringen: "[datum] ämne". */
+  header: string;
+  body: string;
+};
+
+export type Section<T> = { data: T; error: string | null };
+
+function errorMessage(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/access denied|not approved|scope/i.test(msg)) {
+    return `Appen saknar behörighet i Shopify: ${msg}`;
+  }
+  return msg;
+}
+
+/** Senaste ordrarna med betal-, leverans- och spårningsstatus. */
+export async function getRecentOrders(
+  first = 25,
+): Promise<Section<AdminOrder[]>> {
+  try {
+    const data = await adminGraphql<{
+      orders: {
+        edges: {
+          node: {
+            name: string;
+            createdAt: string;
+            displayFinancialStatus: string | null;
+            displayFulfillmentStatus: string | null;
+            totalPriceSet: { shopMoney: { amount: string; currencyCode: string } };
+            customer: { firstName: string | null; lastName: string | null; email: string | null } | null;
+            shippingAddress: { city: string | null } | null;
+            fulfillments: {
+              trackingInfo: { number: string | null; url: string | null; company: string | null }[];
+            }[];
+          };
+        }[];
+      };
+    }>(
+      /* GraphQL */ `
+        query ($first: Int!) {
+          orders(first: $first, sortKey: CREATED_AT, reverse: true) {
+            edges {
+              node {
+                name
+                createdAt
+                displayFinancialStatus
+                displayFulfillmentStatus
+                totalPriceSet {
+                  shopMoney {
+                    amount
+                    currencyCode
+                  }
+                }
+                customer {
+                  firstName
+                  lastName
+                  email
+                }
+                shippingAddress {
+                  city
+                }
+                fulfillments(first: 5) {
+                  trackingInfo {
+                    number
+                    url
+                    company
+                  }
+                }
+              }
+            }
+          }
+        }
+      `,
+      { first },
+    );
+
+    const orders = data.orders.edges.map(({ node }) => ({
+      name: node.name,
+      createdAt: node.createdAt,
+      total: node.totalPriceSet.shopMoney.amount,
+      currency: node.totalPriceSet.shopMoney.currencyCode,
+      financialStatus: node.displayFinancialStatus ?? "OKÄND",
+      fulfillmentStatus: node.displayFulfillmentStatus ?? "OKÄND",
+      customerName:
+        [node.customer?.firstName, node.customer?.lastName]
+          .filter(Boolean)
+          .join(" ") || "—",
+      email: node.customer?.email ?? null,
+      city: node.shippingAddress?.city ?? null,
+      tracking: node.fulfillments
+        .flatMap((f) => f.trackingInfo)
+        .filter((t): t is { number: string; url: string | null; company: string | null } =>
+          Boolean(t.number),
+        ),
+    }));
+    return { data: orders, error: null };
+  } catch (err) {
+    return { data: [], error: errorMessage(err) };
+  }
+}
+
+/**
+ * Alla kunder, sidbrutet. Butiken har hundratals kunder, inte hundratusentals,
+ * så vi hämtar hela listan och räknar lokalt istället för fem separata
+ * count-frågor — det ger samtidigt underlaget till listorna på sidan.
+ */
+export async function getCustomers(): Promise<Section<AdminCustomer[]>> {
+  const all: AdminCustomer[] = [];
+  try {
+    let cursor: string | null = null;
+    // Tak på 5 sidor (1250 kunder) så en oväntat stor lista aldrig kan hänga sidan.
+    for (let page = 0; page < 5; page += 1) {
+      const data: {
+        customers: {
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+          edges: {
+            node: {
+              id: string;
+              email: string | null;
+              firstName: string | null;
+              lastName: string | null;
+              createdAt: string;
+              tags: string[];
+              note: string | null;
+              numberOfOrders: string;
+              amountSpent: { amount: string; currencyCode: string };
+              emailMarketingConsent: { marketingState: string } | null;
+            };
+          }[];
+        };
+      } = await adminGraphql(
+        /* GraphQL */ `
+          query ($after: String) {
+            customers(first: 250, after: $after, sortKey: CREATED_AT, reverse: true) {
+              pageInfo {
+                hasNextPage
+                endCursor
+              }
+              edges {
+                node {
+                  id
+                  email
+                  firstName
+                  lastName
+                  createdAt
+                  tags
+                  note
+                  numberOfOrders
+                  amountSpent {
+                    amount
+                    currencyCode
+                  }
+                  emailMarketingConsent {
+                    marketingState
+                  }
+                }
+              }
+            }
+          }
+        `,
+        { after: cursor },
+      );
+
+      for (const { node } of data.customers.edges) {
+        all.push({
+          id: node.id,
+          email: node.email,
+          name:
+            [node.firstName, node.lastName].filter(Boolean).join(" ") ||
+            node.email ||
+            "—",
+          createdAt: node.createdAt,
+          tags: node.tags,
+          orders: Number(node.numberOfOrders) || 0,
+          spent: Number(node.amountSpent.amount) || 0,
+          currency: node.amountSpent.currencyCode,
+          subscribed:
+            node.emailMarketingConsent?.marketingState === "SUBSCRIBED",
+          note: node.note,
+        });
+      }
+      if (!data.customers.pageInfo.hasNextPage) break;
+      cursor = data.customers.pageInfo.endCursor;
+    }
+    return { data: all, error: null };
+  } catch (err) {
+    return { data: all, error: errorMessage(err) };
+  }
+}
+
+/**
+ * Kontaktformulärets meddelanden. De lagras som noteringar på kundkortet
+ * (se recordContactMessage), separerade med "---", nyaste först.
+ */
+export function contactMessagesFrom(
+  customers: AdminCustomer[],
+): ContactMessage[] {
+  const messages: ContactMessage[] = [];
+  for (const customer of customers) {
+    if (!customer.tags.includes(TAGS.contact) || !customer.note) continue;
+    for (const entry of customer.note.split("\n\n---\n\n")) {
+      const trimmed = entry.trim();
+      if (!trimmed) continue;
+      const [header, ...rest] = trimmed.split("\n");
+      messages.push({
+        customerName: customer.name,
+        email: customer.email,
+        header,
+        body: rest.join("\n").trim(),
+      });
+    }
+  }
+  return messages;
 }

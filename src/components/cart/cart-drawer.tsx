@@ -3,10 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { trackEvent } from "@/components/analytics";
 import { useCart } from "@/components/cart/cart-provider";
+import { isOwnBackend } from "@/lib/backend";
 import { formatMoney } from "@/lib/format";
 import { isReleased } from "@/lib/site";
 
@@ -21,6 +23,7 @@ export function CartDrawer() {
     itemCount,
   } = useCart();
 
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Kassan är stängd till releasen. API:t avvisar den ändå, men en låst knapp
@@ -29,6 +32,13 @@ export function CartDrawer() {
 
   async function onCheckout() {
     if (!lines.length || preRelease) return;
+    if (isOwnBackend) {
+      // Egen butik: kassan ligger på den här sajten. Den räknar om korgen mot
+      // databasen och skickar själv begin_checkout när summan är känd.
+      closeCart();
+      router.push("/kassa");
+      return;
+    }
     setLoading(true);
     setError(null);
     // Sista steget vi äger — efter detta tar Shopify-kassan över och GA på
@@ -217,7 +227,9 @@ export function CartDrawer() {
                     </span>
                   </div>
                   <p className="mb-5 text-xs text-ice-50/50">
-                    Frakt och moms räknas i Shopify-kassan.
+                    {isOwnBackend
+                      ? "Priserna är inklusive moms. Frakten läggs till i kassan."
+                      : "Frakt och moms räknas i Shopify-kassan."}
                   </p>
                   {error ? (
                     <p

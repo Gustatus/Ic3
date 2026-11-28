@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { NewsletterForm } from "@/components/newsletter-form";
+import { isOwnBackend } from "@/lib/backend";
 import { siteConfig } from "@/lib/site";
 
 const linkClasses =
@@ -28,7 +29,13 @@ export function Footer() {
             <p className="max-w-md text-sm leading-relaxed text-ice-50/70">
               {siteConfig.description}
             </p>
-            <NewsletterForm />
+            <NewsletterForm
+              source="klubb"
+              label="Gå med i IC3 Klubb"
+              hint="Gratis. Köplänken 24h före alla andra."
+              cta="Gå med"
+              successMessage="Du är med i klubben. Nästa drop får du först."
+            />
           </div>
 
           <div className="md:col-span-3">
@@ -55,6 +62,11 @@ export function Footer() {
             </h3>
             <ul className="mt-5 flex flex-col gap-3">
               <li>
+                <Link href="/klubb" className={linkClasses}>
+                  Klubb
+                </Link>
+              </li>
+              <li>
                 <Link href="/om-oss" className={linkClasses}>
                   Om oss
                 </Link>
@@ -64,6 +76,13 @@ export function Footer() {
                   Kontakt
                 </Link>
               </li>
+              {isOwnBackend ? (
+                <li>
+                  <Link href="/spara-order" className={linkClasses}>
+                    Spåra order
+                  </Link>
+                </li>
+              ) : null}
               <li>
                 <Link href="/legal/villkor" className={linkClasses}>
                   Villkor
@@ -116,7 +135,19 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-16 flex flex-col-reverse items-center justify-between gap-4 border-t border-white/5 pt-6 text-xs tracking-[0.25em] uppercase text-ice-50/50 md:flex-row">
+        {isOwnBackend ? (
+          <p className="mt-14 text-center text-[0.7rem] uppercase tracking-[0.25em] text-ice-50/45 md:text-left">
+            Betala med Swish · Kort · Klarna
+            <span className="mx-3 text-ice-50/20" aria-hidden="true">
+              |
+            </span>
+            Frakt med PostNord
+          </p>
+        ) : null}
+
+        <div
+          className={`${isOwnBackend ? "mt-6" : "mt-16"} flex flex-col-reverse items-center justify-between gap-4 border-t border-white/5 pt-6 text-xs tracking-[0.25em] uppercase text-ice-50/50 md:flex-row`}
+        >
           <p>
             © {new Date().getFullYear()} {siteConfig.legalEntity}. Built cold.
           </p>

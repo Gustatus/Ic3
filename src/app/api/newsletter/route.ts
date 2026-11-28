@@ -1,12 +1,17 @@
+import { waitUntil } from "@vercel/functions";
 import { NextResponse } from "next/server";
 
+import { isOwnBackend } from "@/lib/backend";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { isAdminConfigured, upsertNewsletterSubscriber } from "@/lib/shopify-admin";
+import { subscribe } from "@/server/customers";
+import { isDbConfigured } from "@/server/db/client";
+import { runDueJobs } from "@/server/jobs/runner";
 
 export const runtime = "nodejs";
 
-/** Dolt fält som bara ifylls av bottar. */
-type Body = { email?: unknown; company?: unknown };
+/** company = dolt fält som bara ifylls av bottar. source = var anmälan gjordes. */
+type Body = { email?: unknown; company?: unknown; source?: unknown };
 
 export async function POST(req: Request) {
   const limit = rateLimit(clientKey(req, "newsletter"), 5, 60_000);
@@ -16,7 +21,10 @@ export async function POST(req: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
     );
   }
-  if (!isAdminConfigured) {
+  // Own backend: the sign-up is stored in the shop's own database.
+  // Otherwise: in Shopify, as before.
+  const own = isOwnBackend && isDbConfigured;
+  if (!own && !isAdminConfigured) {
     return NextResponse.json(
       { error: "Nyhetsbrevet är inte konfigurerat ännu. Försök igen senare." },
       { status: 503 },
@@ -36,7 +44,17 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-    await upsertNewsletterSubscriber(email);
+    const source = body.source === "klubb" ? "klubb" : "nyhetsbrev";
+    if (own) {
+      const result = await subscribe(email, source);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      // Send the welcome mail now rather than at the next scheduled run.
+      waitUntil(runDueJobs({ budgetMs: 10_000 }).catch(() => undefined));
+      return NextResponse.json({ ok: true });
+    }
+    await upsertNewsletterSubscriber(email, source);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[newsletter] error", err);

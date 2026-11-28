@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Lets a second build (e.g. a production check) run beside `next dev`.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "cdn.shopify.com" },
@@ -16,6 +18,33 @@ const nextConfig = {
    * `/pages` — de finns kvar i Google, i bokmärken och i delade länkar, och
    * landade annars på 404-sidan.
    */
+  /**
+   * Säkerhetshuvuden för hela sajten. Referrer-Policy är viktigast: order-
+   * och avregistreringslänkar innehåller en hemlig nyckel i adressen, och den
+   * får inte följa med som "referer" när kunden klickar vidare till PostNords
+   * spårning eller någon annan extern sida.
+   */
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+      {
+        // Sidor med personuppgifter får aldrig hamna i en delad cache.
+        source: "/:section(admin|order|kassa|recension|avregistrera)/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: "/index.html", destination: "/", permanent: true },

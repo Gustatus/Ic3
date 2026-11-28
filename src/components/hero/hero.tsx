@@ -18,9 +18,20 @@ const lines = ["Cold days.", "Hot drops."];
 type Props = {
   /** Handle från den hämtade produkten — faller tillbaka på konstanten. */
   productHandle?: string;
+  /**
+   * Finns kepsen att köpa just nu? Styr texterna, så att sajten aldrig lovar
+   * ett datum som passerat eller en vara som är slut.
+   */
+  inStock?: boolean;
+  /** Pris som det ska visas, t.ex. "299 kr". */
+  priceLabel?: string;
 };
 
-export function Hero({ productHandle = FEATURED_PRODUCT_HANDLE }: Props) {
+export function Hero({
+  productHandle = FEATURED_PRODUCT_HANDLE,
+  inStock = true,
+  priceLabel = "299 kr",
+}: Props) {
   return (
     <section
       aria-label="Hero"
@@ -36,7 +47,9 @@ export function Hero({ productHandle = FEATURED_PRODUCT_HANDLE }: Props) {
             transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
             className="md:col-span-7"
           >
-            <span className="chip">Drop 01 · Face-Off Cap · Restock 1 augusti</span>
+            <span className="chip">
+              Drop 01 · Face-Off Cap · {inStock ? "I lager nu" : "Slutsåld just nu"}
+            </span>
             <h1 className="mt-6 display-heading text-[clamp(3rem,9vw,8rem)] leading-none text-ice-50">
               {lines.map((line, idx) => (
                 <motion.span
@@ -64,7 +77,8 @@ export function Hero({ productHandle = FEATURED_PRODUCT_HANDLE }: Props) {
             >
               IC3 är klädmärket för dig som lever för hockeykulturen — på och
               utanför isen. Vår premiärkeps, byggd i Sverige. Face-Off
-              Cap — restock 1 augusti, 299 kr.
+              Cap — {priceLabel}
+              {inStock ? ", i lager och skickas inom 1–3 arbetsdagar." : "."}
             </motion.p>
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -77,7 +91,7 @@ export function Hero({ productHandle = FEATURED_PRODUCT_HANDLE }: Props) {
                   href={`/products/${productHandle}`}
                   className="btn btn-primary"
                 >
-                  Se Face-Off Cap
+                  {inStock ? "Köp Face-Off Cap" : "Se Face-Off Cap"}
                 </Link>
               </Magnetic>
               <Magnetic>
@@ -94,9 +108,9 @@ export function Hero({ productHandle = FEATURED_PRODUCT_HANDLE }: Props) {
               className="mt-16 grid max-w-xl grid-cols-3 gap-6"
             >
               {[
-                { k: "299 kr", v: "Face-Off Cap" },
+                { k: priceLabel, v: "Face-Off Cap" },
                 { k: "100 %", v: "Svenskt ägt" },
-                { k: "1 aug", v: "Release" },
+                { k: "49 kr", v: "Frakt i Sverige" },
               ].map((item) => (
                 <div key={item.v} className="border-l border-white/10 pl-4">
                   <p className="display-heading text-3xl text-ice">{item.k}</p>

@@ -1,12 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 import { trackEvent } from "@/components/analytics";
 import { useCart } from "@/components/cart/cart-provider";
 import { Turntable } from "@/components/product/turntable";
+import { isOwnBackend } from "@/lib/backend";
 import { formatMoney, cx } from "@/lib/format";
 import { isReleased } from "@/lib/site";
 import type { Product } from "@/lib/types";
@@ -59,6 +60,39 @@ export function ProductView({ product }: Props) {
   // Varianterna saknar riktiga id:n, så kassan får aldrig öppnas för dem.
   const placeholder = product.isPlaceholder === true;
   const buyDisabled = placeholder || preRelease || soldOut;
+  // Sätts bara när lagret är lågt (se server/catalog.ts).
+  const lowStock = currentVariant?.quantityAvailable;
+  const maxQuantity = Math.min(lowStock ?? 10, 10);
+
+  // Mobil: köpknappen ligger en bra bit ner på sidan. När den inte syns visas
+  // en fast köprad längst ner, så att det alltid går att köpa med ett tryck.
+  const buyRowRef = useRef<HTMLDivElement>(null);
+  const [buyRowVisible, setBuyRowVisible] = useState(true);
+  useEffect(() => {
+    const el = buyRowRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setBuyRowVisible(entry.isIntersecting),
+      { threshold: 0.4 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const showStickyBuy = !buyDisabled && !buyRowVisible;
+  // Andra fasta element (chattknappen) läser den här variabeln och flyttar sig
+  // uppåt, så att de inte hamnar ovanpå köpraden.
+  useEffect(() => {
+    const root = document.documentElement;
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    if (showStickyBuy && mobile) root.style.setProperty("--ic3-bottom-inset", "76px");
+    else root.style.removeProperty("--ic3-bottom-inset");
+    return () => {
+      root.style.removeProperty("--ic3-bottom-inset");
+    };
+  }, [showStickyBuy]);
+  useEffect(() => {
+    setQuantity((q) => Math.min(q, maxQuantity));
+  }, [maxQuantity]);
 
   function onAdd() {
     if (!currentVariant || buyDisabled) return;
@@ -94,6 +128,7 @@ export function ProductView({ product }: Props) {
   }
 
   return (
+    <>
     <div className="grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
       <section className="flex flex-col gap-6">
         <div className="flex items-center gap-2">
@@ -196,7 +231,7 @@ export function ProductView({ product }: Props) {
           </div>
         ))}
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div ref={buyRowRef} className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-0 rounded-full border border-white/10">
             <button
               type="button"
@@ -212,8 +247,9 @@ export function ProductView({ product }: Props) {
             <button
               type="button"
               aria-label="Öka antal"
-              onClick={() => setQuantity((q) => q + 1)}
-              className="h-11 w-11 text-ice-50/80 hover:text-ice"
+              onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
+              disabled={quantity >= maxQuantity}
+              className="h-11 w-11 text-ice-50/80 hover:text-ice disabled:opacity-30"
             >
               +
             </button>
@@ -226,15 +262,59 @@ export function ProductView({ product }: Props) {
             transition={{ duration: 0.4 }}
             className={cx("btn flex-1", buyDisabled ? "btn-ghost" : "btn-primary")}
           >
-            {preRelease || placeholder
+            {preRelease
               ? "Släpps 1 augusti"
-              : soldOut
+              : placeholder
+                ? // Egen butik: releasen är passerad, så "Släpps 1 augusti"
+                  // vore fel. Platshållaren betyder att katalogen inte går
+                  // att nå just nu.
+                  isOwnBackend
+                  ? "Inte tillgänglig just nu"
+                  : "Släpps 1 augusti"
+                : soldOut
                 ? "Slut i lager"
                 : addedPulse
                   ? "Tillagd ✓"
                   : "Lägg i varukorg"}
           </motion.button>
         </div>
+
+        {!buyDisabled ? (
+          <ul className="grid gap-2.5 text-sm text-ice-50/75">
+            <li className="flex items-start gap-3">
+              <Dot tone={lowStock ? "ember" : "ice"} />
+              <span>
+                {lowStock ? (
+                  <>
+                    <strong className="font-medium text-ice-50">
+                      Bara {lowStock} kvar i lager
+                    </strong>{" "}
+                    — skickas inom 1–3 arbetsdagar.
+                  </>
+                ) : (
+                  <>
+                    <strong className="font-medium text-ice-50">I lager</strong> — skickas
+                    inom 1–3 arbetsdagar.
+                  </>
+                )}
+              </span>
+            </li>
+            <li className="flex items-start gap-3">
+              <Dot />
+              <span>Frakt 49 kr inom Sverige med PostNord. Spårbart, hem till brevlådan.</span>
+            </li>
+            <li className="flex items-start gap-3">
+              <Dot />
+              <span>14 dagars ångerrätt från att du fått varan.</span>
+            </li>
+            {isOwnBackend ? (
+              <li className="flex items-start gap-3">
+                <Dot />
+                <span>Betala med Swish, kort eller Klarna.</span>
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
 
         <div className="grid gap-6 border-t border-white/5 pt-8">
           <details className="group" open>
@@ -273,6 +353,50 @@ export function ProductView({ product }: Props) {
         </div>
       </section>
     </div>
+
+    {showStickyBuy ? (
+      <div
+        role="region"
+        aria-label="Köp"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden"
+      >
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-sm uppercase tracking-[0.12em] text-ice-50">
+              {product.title}
+            </p>
+            <p className="font-mono text-sm text-ice">
+              {formatMoney(price)}
+              {lowStock ? (
+                <span className="ml-2 font-body text-xs text-ember">
+                  Bara {lowStock} kvar
+                </span>
+              ) : null}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="btn btn-primary !px-5 !py-3 !text-sm"
+          >
+            {addedPulse ? "Tillagd ✓" : "Lägg i varukorg"}
+          </button>
+        </div>
+      </div>
+    ) : null}
+    </>
+  );
+}
+
+function Dot({ tone = "ice" }: { tone?: "ice" | "ember" }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "mt-[0.45rem] h-1.5 w-1.5 flex-none rounded-full",
+        tone === "ember" ? "bg-ember" : "bg-ice",
+      )}
+    />
   );
 }
 

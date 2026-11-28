@@ -1,15 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+
+import { cx } from "@/lib/format";
 
 type Status = "idle" | "submitting" | "ok" | "error";
 
-export function NewsletterForm() {
+type Props = {
+  /** "klubb" taggar kunden som medlem och ger tidig access. */
+  source?: "nyhetsbrev" | "klubb";
+  label?: string;
+  hint?: string;
+  successMessage?: string;
+  cta?: string;
+  /** "lg" används på klubbsidan, "sm" i sidfoten. */
+  size?: "sm" | "lg";
+};
+
+export function NewsletterForm({
+  source = "nyhetsbrev",
+  label = "Få nästa drop först",
+  hint = "Inga spam-mail. Endast droppar, restocks och events.",
+  successMessage = "Du är på listan. Varmare dagar väntar.",
+  cta = "Anmäl",
+  size = "sm",
+}: Props = {}) {
+  const id = useId();
   const [email, setEmail] = useState("");
   // Honeypot — dolt för besökare, ifyllt av bottar.
   const [company, setCompany] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
+
+  const large = size === "lg";
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -20,7 +43,7 @@ export function NewsletterForm() {
       const res = await fetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, company }),
+        body: JSON.stringify({ email, company, source }),
       });
       if (!res.ok) {
         // Servern skickar ett läsbart felmeddelande (ogiltig adress, för många
@@ -31,7 +54,7 @@ export function NewsletterForm() {
         throw new Error(json?.error ?? "Registrering misslyckades");
       }
       setStatus("ok");
-      setMessage("Du är på listan. Varmare dagar väntar.");
+      setMessage(successMessage);
       setEmail("");
     } catch (err) {
       setStatus("error");
@@ -45,21 +68,26 @@ export function NewsletterForm() {
     <form
       onSubmit={onSubmit}
       className="flex flex-col gap-3"
-      aria-label="Prenumerera på IC3 nyhetsbrev"
+      aria-label={
+        source === "klubb" ? "Gå med i IC3 Klubb" : "Prenumerera på IC3 nyhetsbrev"
+      }
     >
       <label
-        htmlFor="footer-email"
-        className="display-heading text-xs tracking-[0.3em] text-ice"
+        htmlFor={`${id}-email`}
+        className={cx(
+          "display-heading text-ice",
+          large ? "text-sm tracking-[0.32em]" : "text-xs tracking-[0.3em]",
+        )}
       >
-        Få nästa drop först
+        {label}
       </label>
       <div
         aria-hidden="true"
         className="pointer-events-none h-0 w-0 overflow-hidden opacity-0"
       >
-        <label htmlFor="footer-company">Företag (lämna tomt)</label>
+        <label htmlFor={`${id}-company`}>Företag (lämna tomt)</label>
         <input
-          id="footer-company"
+          id={`${id}-company`}
           name="company"
           type="text"
           tabIndex={-1}
@@ -68,37 +96,51 @@ export function NewsletterForm() {
           onChange={(e) => setCompany(e.target.value)}
         />
       </div>
-      <div className="flex w-full overflow-hidden rounded-full border border-white/10 bg-white/5 focus-within:border-ice">
+      <div
+        className={cx(
+          "flex w-full overflow-hidden border border-white/10 bg-white/5 focus-within:border-ice",
+          large ? "rounded-full sm:text-base" : "rounded-full",
+        )}
+      >
         <input
-          id="footer-email"
+          id={`${id}-email`}
           type="email"
           required
           placeholder="din@mail.se"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={status === "submitting"}
-          className="flex-1 bg-transparent px-5 py-3 text-sm text-ice-50 placeholder:text-ice-50/40 focus:outline-none"
+          className={cx(
+            "flex-1 bg-transparent text-ice-50 placeholder:text-ice-50/40 focus:outline-none",
+            large ? "px-6 py-4 text-base" : "px-5 py-3 text-sm",
+          )}
         />
         <button
           type="submit"
           disabled={status === "submitting"}
-          className="bg-ice px-5 py-3 font-display text-sm uppercase tracking-[0.2em] text-ink transition hover:bg-ice-200 disabled:opacity-50"
+          className={cx(
+            "bg-ice font-display uppercase text-ink transition hover:bg-ice-200 disabled:opacity-50",
+            large
+              ? "px-8 py-4 text-base tracking-[0.22em]"
+              : "px-5 py-3 text-sm tracking-[0.2em]",
+          )}
         >
-          {status === "submitting" ? "Laddar…" : "Anmäl"}
+          {status === "submitting" ? "Laddar…" : cta}
         </button>
       </div>
       {message ? (
         <p
           role="status"
-          className={
-            status === "error" ? "text-xs text-ember" : "text-xs text-ice"
-          }
+          className={cx(
+            large ? "text-sm" : "text-xs",
+            status === "error" ? "text-ember" : "text-ice",
+          )}
         >
           {message}
         </p>
       ) : (
-        <p className="text-xs text-ice-50/40">
-          Inga spam-mail. Endast droppar, restocks och events.
+        <p className={cx(large ? "text-sm" : "text-xs", "text-ice-50/40")}>
+          {hint}
         </p>
       )}
     </form>

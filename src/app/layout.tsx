@@ -2,11 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Inter, JetBrains_Mono } from "next/font/google";
 
 import { Analytics } from "@/components/analytics";
-import { CartProvider } from "@/components/cart/cart-provider";
-import { CartDrawer } from "@/components/cart/cart-drawer";
-import { GlobalFX } from "@/components/fx/global-fx";
-import { Footer } from "@/components/layout/footer";
-import { Navbar } from "@/components/layout/navbar";
 import { siteConfig } from "@/lib/site";
 
 import "./globals.css";
@@ -97,15 +92,10 @@ export default function RootLayout({
       className={`${display.variable} ${body.variable} ${mono.variable}`}
     >
       <body className="font-body antialiased">
-        <CartProvider>
-          <div className="relative flex min-h-screen flex-col">
-            <Navbar />
-            <main className="relative flex-1">{children}</main>
-            <Footer />
-          </div>
-          <CartDrawer />
-          <GlobalFX />
-        </CartProvider>
+        {/* Sidans ram (meny, sidfot, varukorg) ligger i respektive
+            ruttgrupp: (shop) för butiken, (checkout) för kassan och admin
+            för den interna vyn. Här finns bara det som alla delar. */}
+        {children}
         <Analytics />
         <script
           type="application/ld+json"

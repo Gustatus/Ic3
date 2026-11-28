@@ -33,6 +33,7 @@ export const siteConfig = {
     { href: "/", label: "Hem" },
     { href: "/shop", label: "Shop" },
     { href: "/drop-01", label: "Drop 01" },
+    { href: "/klubb", label: "Klubb" },
     { href: "/om-oss", label: "Om oss" },
     { href: "/kontakt", label: "Kontakt" },
   ],

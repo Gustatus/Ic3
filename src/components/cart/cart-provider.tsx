@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { isOwnBackend } from "@/lib/backend";
 import type { CartLine, Money } from "@/lib/types";
 
 type CartState = {
@@ -17,6 +18,8 @@ type CartState = {
 };
 
 type CartContextValue = CartState & {
+  /** Sant när korgen har lästs från webbläsarens lagring. */
+  hydrated: boolean;
   subtotal: Money;
   itemCount: number;
   addLine: (line: CartLine) => void;
@@ -30,7 +33,12 @@ type CartContextValue = CartState & {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-const STORAGE_KEY = "ic3.cart.v1";
+/**
+ * En nyckel per butikssystem. Variant-id:n från Shopify finns inte i den egna
+ * butikens databas (och tvärtom), så en korg från det ena systemet får aldrig
+ * följa med in i det andra.
+ */
+const STORAGE_KEY = isOwnBackend ? "ic3.cart.own.v1" : "ic3.cart.v1";
 
 function readFromStorage(): CartLine[] {
   if (typeof window === "undefined") return [];
@@ -122,6 +130,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     () => ({
       lines,
       isOpen,
+      hydrated,
       subtotal,
       itemCount,
       addLine,
@@ -135,6 +144,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [
       lines,
       isOpen,
+      hydrated,
       subtotal,
       itemCount,
       addLine,

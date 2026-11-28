@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
+import { safePath } from "@/lib/safe-path";
 
 /**
  * Google Analytics 4 för den headless-butiken.
@@ -25,13 +26,23 @@ declare global {
   }
 }
 
+function safeLocation(): { page_path: string; page_location: string } | null {
+  const path = safePath(window.location.pathname, window.location.search);
+  if (path === null) return null;
+  return { page_path: path, page_location: `${window.location.origin}${path}` };
+}
+
 /** Skickar ett GA4-event. Säker att anropa även när GA inte är konfigurerat. */
 export function trackEvent(
   name: string,
   params: Record<string, unknown> = {},
 ): void {
   if (typeof window === "undefined" || !window.gtag) return;
-  window.gtag("event", name, params);
+  const where = safeLocation();
+  if (!where) return;
+  // Sidadressen sätts uttryckligen: annars fyller GA själv i den riktiga
+  // adressen, med hemliga nycklar och allt.
+  window.gtag("event", name, { ...params, ...where });
 }
 
 /**
@@ -45,12 +56,9 @@ function PageViews() {
 
   useEffect(() => {
     if (!GA_ID || !window.gtag) return;
-    const query = searchParams.toString();
-    window.gtag("event", "page_view", {
-      page_path: query ? `${pathname}?${query}` : pathname,
-      page_location: window.location.href,
-      page_title: document.title,
-    });
+    const where = safeLocation();
+    if (!where) return;
+    window.gtag("event", "page_view", { ...where, page_title: document.title });
   }, [pathname, searchParams]);
 
   return null;

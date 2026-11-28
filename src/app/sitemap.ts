@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { getProducts } from "@/lib/shopify";
+import { getProducts } from "@/lib/catalog";
 import { siteConfig } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "",
     "/shop",
     "/drop-01",
+    "/klubb",
     "/om-oss",
     "/kontakt",
     "/legal/villkor",

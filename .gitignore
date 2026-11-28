@@ -2,6 +2,7 @@ node_modules/
 dist/
 .cache/
 .next/
+.next-*/
 out/
 public/build/
 .env

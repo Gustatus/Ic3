@@ -1,0 +1,265 @@
+{% comment %}
+  IC3SWEDEN — Orderbekräftelse
+  Klistras in i: Shopify admin → Inställningar → Aviseringar → Kundaviseringar
+  → Orderbekräftelse → Redigera kod. Ersätt HELA innehållet.
+  Ämnesrad: Tack för din order {{ order.name }} — IC3SWEDEN
+{% endcomment %}
+<!DOCTYPE html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Orderbekräftelse {{ order.name }}</title>
+  </head>
+  <body style="margin:0; padding:0; background-color:#050b14; -webkit-font-smoothing:antialiased;">
+    <div style="display:none; max-height:0; overflow:hidden; opacity:0; color:transparent;">
+      Vi har din order {{ order.name }}. Den packas inom 1–3 arbetsdagar.
+      &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+    </div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#050b14;">
+      <tr>
+        <td align="center" style="padding:32px 16px 48px 16px;">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px; max-width:100%;">
+
+            <!-- Logotyp -->
+            <tr>
+              <td align="center" style="padding:8px 0 28px 0;">
+                <img src="https://ic3sweden.se/images/brand/Loga-ic3.png" width="56" height="56" alt="IC3SWEDEN" style="display:block; border:0; width:56px; height:auto;" />
+                <div style="margin-top:12px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:20px; font-weight:700; letter-spacing:6px; color:#e7eef8; text-transform:uppercase;">
+                  IC3SWEDEN
+                </div>
+              </td>
+            </tr>
+
+            <!-- Rubrik -->
+            <tr>
+              <td style="padding:0 0 24px 0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0b1a2b; border:1px solid #1c3047; border-radius:14px;">
+                  <tr>
+                    <td style="padding:36px 32px 32px 32px;">
+                      <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:11px; letter-spacing:3px; text-transform:uppercase; color:#99dffb;">
+                        Order {{ order.name }} · bekräftad
+                      </div>
+                      <h1 style="margin:14px 0 0 0; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:34px; line-height:1.1; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:#ffffff;">
+                        Tack{% if order.customer.first_name %}, {{ order.customer.first_name }}{% endif %}.
+                      </h1>
+                      <p style="margin:16px 0 0 0; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:15px; line-height:1.65; color:#93a7bd;">
+                        Vi har tagit emot din beställning och börjat packa den.
+                        Du får ett nytt mejl med spårningsnummer så fort paketet
+                        lämnar oss — normalt inom 1–3 arbetsdagar.
+                      </p>
+
+                      <!-- CTA -->
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;">
+                        <tr>
+                          <td align="center" bgcolor="#99dffb" style="border-radius:4px;">
+                            <a href="{{ order.order_status_url }}" style="display:inline-block; padding:15px 34px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#050b14; text-decoration:none;">
+                              Följ din order
+                            </a>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Innehåll i ordern -->
+            <tr>
+              <td style="padding:0 0 24px 0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0b1a2b; border:1px solid #1c3047; border-radius:14px;">
+                  <tr>
+                    <td style="padding:28px 32px 8px 32px;">
+                      <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:11px; letter-spacing:3px; text-transform:uppercase; color:#99dffb;">
+                        Din beställning
+                      </div>
+                    </td>
+                  </tr>
+
+                  {% for line in order.line_items %}
+                  <tr>
+                    <td style="padding:16px 32px;">
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                        <tr>
+                          {% if line.image %}
+                          <td width="72" valign="top" style="padding-right:16px;">
+                            <img src="{{ line | img_url: 'compact_cropped' }}" width="72" alt="{{ line.title | escape }}" style="display:block; border:0; border-radius:8px; width:72px; height:auto;" />
+                          </td>
+                          {% endif %}
+                          <td valign="top">
+                            <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:15px; font-weight:700; color:#e7eef8;">
+                              {{ line.title }}
+                            </div>
+                            {% if line.variant_title and line.variant_title != 'Default Title' %}
+                            <div style="margin-top:4px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:13px; color:#93a7bd;">
+                              {{ line.variant_title }}
+                            </div>
+                            {% endif %}
+                            <div style="margin-top:4px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:13px; color:#93a7bd;">
+                              Antal: {{ line.quantity }}
+                            </div>
+                          </td>
+                          <td valign="top" align="right" style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:15px; font-weight:700; color:#e7eef8; white-space:nowrap;">
+                            {{ line.final_line_price | money }}
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  {% endfor %}
+
+                  <!-- Summering -->
+                  <tr>
+                    <td style="padding:8px 32px 28px 32px;">
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #1c3047;">
+                        <tr>
+                          <td style="padding-top:18px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; color:#93a7bd;">Delsumma</td>
+                          <td align="right" style="padding-top:18px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; color:#e7eef8;">{{ subtotal_price | money }}</td>
+                        </tr>
+                        {% for discount_application in discount_applications %}
+                        <tr>
+                          <td style="padding-top:8px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; color:#99dffb;">
+                            Rabatt{% if discount_application.title %} ({{ discount_application.title }}){% endif %}
+                          </td>
+                          <td align="right" style="padding-top:8px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; color:#99dffb;">
+                            −{{ discount_application.total_allocated_amount | money }}
+                          </td>
+                        </tr>
+                        {% endfor %}
+                        {% for shipping_method in shipping_methods %}
+                        <tr>
+                          <td style="padding-top:8px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; color:#93a7bd;">Frakt ({{ shipping_method.title }})</td>
+                          <td align="right" style="padding-top:8px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; color:#e7eef8;">{{ shipping_method.price | money }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% for tax_line in tax_lines %}
+                        <tr>
+                          <td style="padding-top:8px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; color:#93a7bd;">{{ tax_line.title }}</td>
+                          <td align="right" style="padding-top:8px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; color:#e7eef8;">{{ tax_line.price | money }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr>
+                          <td style="padding-top:16px; border-top:1px solid #1c3047; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:16px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#ffffff;">Totalt</td>
+                          <td align="right" style="padding-top:16px; border-top:1px solid #1c3047; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:18px; font-weight:800; color:#99dffb;">{{ total_price | money }}</td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Leveransadress -->
+            {% if shipping_address %}
+            <tr>
+              <td style="padding:0 0 24px 0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0b1a2b; border:1px solid #1c3047; border-radius:14px;">
+                  <tr>
+                    <td style="padding:28px 32px;">
+                      <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:11px; letter-spacing:3px; text-transform:uppercase; color:#99dffb;">
+                        Levereras till
+                      </div>
+                      <div style="margin-top:12px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; line-height:1.7; color:#e7eef8;">
+                        {{ shipping_address.name }}<br />
+                        {{ shipping_address.address1 }}{% if shipping_address.address2 != blank %}<br />{{ shipping_address.address2 }}{% endif %}<br />
+                        {{ shipping_address.zip }} {{ shipping_address.city }}<br />
+                        {{ shipping_address.country }}
+                      </div>
+                      <p style="margin:16px 0 0 0; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:13px; line-height:1.6; color:#93a7bd;">
+                        Fel adress? Svara på det här mejlet inom ett dygn så
+                        hinner vi ändra innan paketet skickas.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            {% endif %}
+
+            <!-- Vad händer nu -->
+            <tr>
+              <td style="padding:0 0 24px 0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0b1a2b; border:1px solid #1c3047; border-radius:14px;">
+                  <tr>
+                    <td style="padding:28px 32px;">
+                      <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:11px; letter-spacing:3px; text-transform:uppercase; color:#99dffb;">
+                        Vad händer nu
+                      </div>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;">
+                        <tr>
+                          <td width="28" valign="top" style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; font-weight:800; color:#99dffb;">1</td>
+                          <td style="padding-bottom:12px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; line-height:1.6; color:#93a7bd;">
+                            Vi packar din order inom <span style="color:#e7eef8;">1–3 arbetsdagar</span>.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td width="28" valign="top" style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; font-weight:800; color:#99dffb;">2</td>
+                          <td style="padding-bottom:12px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; line-height:1.6; color:#93a7bd;">
+                            Du får ett mejl med <span style="color:#e7eef8;">spårningsnummer</span> när paketet lämnat oss.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td width="28" valign="top" style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; font-weight:800; color:#99dffb;">3</td>
+                          <td style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; line-height:1.6; color:#93a7bd;">
+                            PostNord levererar. Du har <span style="color:#e7eef8;">14 dagars ångerrätt</span> från att du fått paketet.
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Klubben -->
+            <tr>
+              <td style="padding:0 0 24px 0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0b1a2b; border:1px solid #2a4a68; border-radius:14px;">
+                  <tr>
+                    <td style="padding:28px 32px;">
+                      <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:20px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:#ffffff;">
+                        Gå med i IC3 Klubb
+                      </div>
+                      <p style="margin:10px 0 0 0; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:14px; line-height:1.65; color:#93a7bd;">
+                        Gratis. Medlemmar får köplänken till varje drop 24 timmar
+                        före alla andra, plus restock-varning när något är
+                        tillbaka i lager.
+                      </p>
+                      <a href="https://ic3sweden.se/klubb" style="display:inline-block; margin-top:16px; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#99dffb; text-decoration:none;">
+                        Gå med →
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Sidfot -->
+            <tr>
+              <td style="padding:8px 32px 0 32px;">
+                <p style="margin:0 0 14px 0; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:13px; line-height:1.7; color:#93a7bd;">
+                  Frågor? Svara på det här mejlet eller skriv till
+                  <a href="mailto:{{ shop.email }}" style="color:#99dffb; text-decoration:none;">{{ shop.email }}</a>.
+                  Vi svarar inom 24h på vardagar.
+                </p>
+                <p style="margin:0; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:11px; line-height:1.8; letter-spacing:1px; text-transform:uppercase; color:#5d7189;">
+                  <a href="https://ic3sweden.se/shop" style="color:#5d7189; text-decoration:none;">Shop</a> &nbsp;·&nbsp;
+                  <a href="https://ic3sweden.se/klubb" style="color:#5d7189; text-decoration:none;">Klubb</a> &nbsp;·&nbsp;
+                  <a href="https://ic3sweden.se/legal/villkor" style="color:#5d7189; text-decoration:none;">Villkor</a> &nbsp;·&nbsp;
+                  <a href="https://www.instagram.com/ic3sweden/" style="color:#5d7189; text-decoration:none;">Instagram</a>
+                </p>
+                <p style="margin:14px 0 0 0; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:11px; line-height:1.7; color:#44576e;">
+                  {{ shop.name }} · Cold days. Hot drops.
+                </p>
+              </td>
+            </tr>
+
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

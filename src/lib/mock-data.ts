@@ -28,7 +28,7 @@ export const mockProducts: Product[] = [
     handle: "drop-01-face-off-cap",
     title: "DROP 01 – Face-Off Cap",
     description:
-      "Premiärkepsen från IC3. Strukturerad 6-panel med broderad frontlogga, curved brim och justerbar passform bak. Stilren, självsäker och full av attityd. Restock 1 augusti.",
+      "Premiärkepsen från IC3. Strukturerad 6-panel med broderad frontlogga, curved brim och justerbar passform bak. Stilren, självsäker och full av attityd.",
     tags: ["hats", "drop-01"],
     collectionHandles: ["drop-01"],
     priceRange: {
@@ -56,7 +56,7 @@ export const mockProducts: Product[] = [
     availableForSale: true,
     createdAt: "2025-12-01T00:00:00Z",
     story:
-      "Född ur kalla hallar och sena kvällar på isen. Drop 01 är vår kärleksförklaring till hockeykulturen — översatt till gatan. Restock av Face-Off Cap 1 augusti.",
+      "Född ur kalla hallar och sena kvällar på isen. Drop 01 är vår kärleksförklaring till hockeykulturen — översatt till gatan.",
   },
 ];
 

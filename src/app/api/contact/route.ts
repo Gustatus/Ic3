@@ -1,7 +1,12 @@
+import { waitUntil } from "@vercel/functions";
 import { NextResponse } from "next/server";
 
+import { isOwnBackend } from "@/lib/backend";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { isAdminConfigured, recordContactMessage } from "@/lib/shopify-admin";
+import { isDbConfigured } from "@/server/db/client";
+import { runDueJobs } from "@/server/jobs/runner";
+import { createMessage } from "@/server/messages";
 
 export const runtime = "nodejs";
 
@@ -22,7 +27,8 @@ export async function POST(req: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
     );
   }
-  if (!isAdminConfigured) {
+  const own = isOwnBackend && isDbConfigured;
+  if (!own && !isAdminConfigured) {
     return NextResponse.json(
       { error: "Kontaktformuläret är inte konfigurerat ännu. Mejla oss direkt på ic3.kontakt@outlook.com." },
       { status: 503 },
@@ -69,6 +75,15 @@ export async function POST(req: Request) {
       );
     }
 
+    if (own) {
+      const result = await createMessage({ name, email, topic, body: message });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      // Notify the shop right away.
+      waitUntil(runDueJobs({ budgetMs: 10_000 }).catch(() => undefined));
+      return NextResponse.json({ ok: true });
+    }
     await recordContactMessage({ name, email, topic, message });
     return NextResponse.json({ ok: true });
   } catch (err) {
