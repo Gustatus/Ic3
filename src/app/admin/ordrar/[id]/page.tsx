@@ -384,8 +384,10 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
                             r.status === "succeeded" ? "ok" : r.status === "failed" ? "danger" : "warn"
                           }
                         >
+                          {/* "succeeded" = the provider accepted the refund; the
+                              money reaches the customer some bank days later. */}
                           {r.status === "succeeded"
-                            ? "Genomförd"
+                            ? "Skickad till betalleverantören"
                             : r.status === "failed"
                               ? "Misslyckades"
                               : "Pågår"}

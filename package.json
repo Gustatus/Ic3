@@ -14,7 +14,8 @@
     "db:migrate": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/migrate.ts",
     "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts",
     "db:studio": "drizzle-kit studio",
-    "db:demo": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/dev-demo.ts"
+    "db:demo": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/dev-demo.ts",
+    "mollie:probe": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/mollie-probe.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

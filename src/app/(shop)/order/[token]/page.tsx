@@ -9,6 +9,7 @@ import { PendingOrder } from "@/components/order/pending-order";
 import { PurchaseTracker } from "@/components/order/purchase-tracker";
 import { siteConfig } from "@/lib/site";
 import { isDbConfigured } from "@/server/db/client";
+import { isEmailConfigured } from "@/server/email/send";
 import { formatOre } from "@/server/money";
 
 export const metadata: Metadata = {
@@ -142,8 +143,16 @@ export default async function OrderPage({ params }: PageProps) {
         </p>
       ) : (
         <p className="mt-5 max-w-xl text-base leading-relaxed text-ice-50/75">
-          Betalningen är klar. En bekräftelse är skickad till{" "}
-          <span className="text-ice-50">{order.email}</span>.
+          Betalningen är klar.{" "}
+          {isEmailConfigured() ? (
+            <>
+              En bekräftelse är skickad till{" "}
+              <span className="text-ice-50">{order.email}</span>.
+            </>
+          ) : (
+            // No mail service connected: do not promise a mail that never left.
+            <>Spara den här sidan — den är ditt kvitto och visar var paketet är.</>
+          )}
         </p>
       )}
 

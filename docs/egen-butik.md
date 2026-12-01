@@ -95,10 +95,15 @@ Ordnat så att det med längst väntetid kommer först.
 1. Skapa konto på mollie.com för **Ferdin Sweden AB**. Det ska göras av en
    firmatecknare: Mollie vill ha bolagsuppgifter, verklig huvudman, legitimation
    och ett bankkonto som verifieras med en liten betalning.
-2. Aktivera betalsätten **Swish, Kort och Klarna** under Organisation →
-   Betalmetoder. Kort och Klarna granskas (5–7 arbetsdagar vardera).
-3. Hämta API-nycklarna under Developers → API keys. Testnyckeln (`test_…`)
-   finns direkt — lägg in den först.
+2. Aktivera betalsätten **Swish, Kort och Klarna** under Inställningar →
+   Online betalningar. Begärda 2026-12-01; Mollie anger 1–2 dagars granskning
+   per betalsätt, men aktiverar dem först när registreringen (bankkontot)
+   är klar. I testläge räknas de som aktiva direkt.
+3. Skapa API-nycklar under Utvecklare → API-nycklar (Standard-API-nyckel,
+   profil ic3sweden.se). Det finns ingen nyckel förrän man skapar en.
+   Testnyckeln (`test_…`) gick att skapa 2026-12-01, innan bankkontot var
+   verifierat — lägg in den först. Kopiera nyckeln när den skapas; listan
+   över nycklar visar den inte.
 4. Registrera domänen `ic3sweden.se` på webbplatsprofilen i Mollie.
 
 Mollie kräver att sajten visar priser, villkor och kontaktuppgifter — se 3.5.
@@ -196,8 +201,10 @@ Inget av detta är gjort. Varje steg är ert beslut.
    `own-shop`.
 2. **Testköp.** Lägg en order hela vägen: kassa → Mollies testsida →
    orderbekräftelse i inkorgen → fraktsedel → markera skickad → spårningsmejl.
-   Kontrollera särskilt att en testbetalning i SEK går igenom — Mollies
-   dokumentation är otydlig på den punkten.
+   Testbetalning i SEK är bekräftad lokalt 2026-12-01 (`npm run mollie:probe`
+   och ett testköp: misslyckad → nytt försök → betald → delåterbetalning),
+   trots att Mollies testsida säger att testläget bara stöder EUR. Det som
+   återstår att prova här är webhooken, som Mollie inte kan nå på localhost.
 3. **Importera från Shopify.** Admin → Inställningar → *Förhandsgranska*, sedan
    *Importera*. Tar med kunder (med samtycke exakt som det står — den som
    avregistrerat sig förblir avregistrerad), orderhistorik och lagersaldo.
