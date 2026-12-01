@@ -10,6 +10,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { getDb, type Db } from "./db/client";
+import { checkDiscount } from "./discounts";
 import { orderItems, orders, products, variants } from "./db/schema";
 import {
   MAX_QTY_PER_LINE,
@@ -19,6 +20,7 @@ import {
   type OrderRow,
   type Totals,
 } from "./orders/create";
+import { discountLabel } from "./orders/discount-math";
 import { addOrderEvent } from "./orders/events";
 import { cancelPendingOrder } from "./orders/transitions";
 import { getPaymentProvider, providerById } from "./payments";
@@ -175,6 +177,8 @@ export type Quote = {
   shippingMethod: string | null;
   totals: Totals;
   vatRegistered: boolean;
+  /** Set when a code was sent: either applied, or the reason it was not. */
+  discount: { code: string; applied: boolean; label: string | null; message: string | null } | null;
 };
 
 /**
@@ -186,6 +190,7 @@ export async function quoteCart(
   rawLines: { variantId: string; quantity: number }[],
   shippingMethodCode: string | null,
   db: Db = getDb(),
+  discountCode: string | null = null,
 ): Promise<Quote> {
   const settings = await getSettings(db);
   const methods = settings.shippingMethods.filter((m) => m.active);
@@ -242,15 +247,42 @@ export async function quoteCart(
     });
   }
   const vatByVariant = new Map(rows.map((r) => [r.variant.id, r.product.vatRateBp]));
-  const totals = computeTotals(
-    lines.map((l) => ({
-      unitPriceOre: l.unitPriceOre,
-      quantity: l.quantity,
-      vatRateBp: vatByVariant.get(l.variantId) ?? 2500,
-    })),
-    lines.length ? (method?.priceOre ?? 0) : 0,
-    settings,
-  );
+  const priced = lines.map((l) => ({
+    unitPriceOre: l.unitPriceOre,
+    quantity: l.quantity,
+    vatRateBp: vatByVariant.get(l.variantId) ?? 2500,
+  }));
+  const shippingPrice = lines.length ? (method?.priceOre ?? 0) : 0;
+  let totals = computeTotals(priced, shippingPrice, settings);
+
+  // A preview only: order creation checks the code again, under a lock.
+  let discount: Quote["discount"] = null;
+  const typed = discountCode?.trim();
+  if (typed && lines.length) {
+    const check = await checkDiscount(db, typed, { subtotalOre: totals.subtotalOre });
+    const shown = typed.toUpperCase().slice(0, 32);
+    if (!check.ok) {
+      discount = { code: shown, applied: false, label: null, message: check.message };
+    } else {
+      const withCode = computeTotals(priced, shippingPrice, settings, check.rule);
+      if (withCode.totalOre <= 0) {
+        discount = {
+          code: check.code,
+          applied: false,
+          label: null,
+          message: "Koden kan inte användas på den här korgen — summan blir 0 kr.",
+        };
+      } else {
+        totals = withCode;
+        discount = {
+          code: check.code,
+          applied: true,
+          label: discountLabel(check.rule),
+          message: null,
+        };
+      }
+    }
+  }
   return {
     lines,
     notices,
@@ -263,6 +295,7 @@ export async function quoteCart(
     shippingMethod: method?.code ?? null,
     totals,
     vatRegistered: settings.vatRegistered,
+    discount,
   };
 }
 

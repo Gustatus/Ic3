@@ -23,6 +23,7 @@
 import "server-only";
 
 import { vatFromGross } from "../money";
+import { allocateDiscount } from "../orders/discount-math";
 import {
   PaymentProviderError,
   type CreatePaymentInput,
@@ -189,6 +190,21 @@ export function buildPayment(input: CreatePaymentInput): Record<string, unknown>
       vatRate: vat ? (i.vatRateBp / 100).toFixed(2) : "0.00",
       vatAmount: sek(vat ? vatFromGross(i.lineTotalOre, i.vatRateBp) : 0),
       ...(i.sku ? { sku: i.sku } : {}),
+    })),
+    // A discount is its own negative line (one per VAT rate), so the lines
+    // still add up to the amount — Klarna refuses the payment otherwise.
+    ...allocateDiscount(
+      items.map((i) => ({ lineTotalOre: i.lineTotalOre, vatRateBp: i.vatRateBp })),
+      order.discountOre ?? 0,
+      vat,
+    ).map((part) => ({
+      type: "discount",
+      description: `Rabatt${order.discountCode ? ` – ${order.discountCode}` : ""}`.slice(0, 255),
+      quantity: 1,
+      unitPrice: sek(-part.amountOre),
+      totalAmount: sek(-part.amountOre),
+      vatRate: vat ? (part.vatRateBp / 100).toFixed(2) : "0.00",
+      vatAmount: sek(-part.vatOre),
     })),
     ...(order.shippingOre > 0
       ? [

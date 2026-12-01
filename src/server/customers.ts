@@ -10,7 +10,7 @@ import "server-only";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { getDb, type Db } from "./db/client";
-import { customers, orders } from "./db/schema";
+import { customerLoginTokens, customerSessions, customers, orders } from "./db/schema";
 import { enqueue } from "./jobs/queue";
 import { normalizeEmail } from "./shipping/address";
 import { randomToken } from "./tokens";
@@ -162,5 +162,8 @@ export async function anonymizeCustomer(customerId: string, db: Db = getDb()): P
         updatedAt: new Date(),
       })
       .where(eq(orders.customerId, customerId));
+    // A deleted customer is logged out everywhere and cannot log in again.
+    await tx.delete(customerSessions).where(eq(customerSessions.customerId, customerId));
+    await tx.delete(customerLoginTokens).where(eq(customerLoginTokens.customerId, customerId));
   });
 }

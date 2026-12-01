@@ -64,6 +64,9 @@ function itemsTable(items: Item[]): string {
 function totals(order: Order, settings: ShopSettings): string {
   const pairs: [string, string][] = [
     ["Delsumma", formatOre(order.subtotalOre)],
+    ...(order.discountOre > 0
+      ? ([[`Rabatt${order.discountCode ? ` (${order.discountCode})` : ""}`, `−${formatOre(order.discountOre)}`]] as [string, string][])
+      : []),
     [`Frakt — ${order.shippingLabel}`, order.shippingOre ? formatOre(order.shippingOre) : "Fri frakt"],
     ["Totalt", formatOre(order.totalOre)],
   ];
@@ -160,6 +163,8 @@ export function orderConfirmation(
       "",
       `Order #${order.number}`,
       ...items.map((i) => `${i.quantity} × ${i.title} — ${formatOre(i.lineTotalOre)}`),
+      order.discountOre > 0 &&
+        `Rabatt${order.discountCode ? ` (${order.discountCode})` : ""}: −${formatOre(order.discountOre)}`,
       `Frakt: ${order.shippingOre ? formatOre(order.shippingOre) : "fri"}`,
       `Totalt: ${formatOre(order.totalOre)}`,
       ctx.settings.vatRegistered && order.vatOre > 0 && `Varav moms: ${formatOre(order.vatOre)}`,
@@ -211,6 +216,42 @@ export function orderShipped(ctx: Ctx, order: Order, shipment: Shipment | null):
       shipment?.trackingNumber && `Spårningsnummer: ${shipment.trackingNumber}`,
       shipment?.trackingUrl && `Spåra: ${shipment.trackingUrl}`,
       `Din order: ${orderUrl(ctx, order)}`,
+    ]),
+  };
+}
+
+/** Sent when someone asks to log in to "Mitt konto". */
+export function loginLink(ctx: Ctx, url: string, minutes: number): Rendered {
+  const subject = "Din inloggningslänk — IC3SWEDEN";
+  const blocks = [
+    card(
+      eyebrow("Mitt konto") +
+        heading("Logga in.") +
+        p(
+          esc(
+            `Någon — förhoppningsvis du — bad om att få logga in på ic3sweden.se. Länken gäller i ${minutes} minuter och fungerar en gång.`,
+          ),
+        ) +
+        button("Logga in", url) +
+        small(
+          "Var det inte du? Då behöver du inte göra något — ingen kommer in utan den här länken. Dela den inte med någon.",
+        ),
+    ),
+  ];
+  return {
+    subject,
+    html: renderEmail({
+      title: subject,
+      preheader: `Länken gäller i ${minutes} minuter.`,
+      blocks,
+      footer: { settings: ctx.settings, siteUrl: ctx.siteUrl },
+    }),
+    text: toText([
+      "Logga in på ic3sweden.se med den här länken:",
+      url,
+      "",
+      `Länken gäller i ${minutes} minuter och fungerar en gång.`,
+      "Var det inte du? Då behöver du inte göra något.",
     ]),
   };
 }

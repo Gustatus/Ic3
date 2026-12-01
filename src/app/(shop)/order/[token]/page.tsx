@@ -243,6 +243,14 @@ export default async function OrderPage({ params }: PageProps) {
               <dt className="text-ice-50/60">Delsumma</dt>
               <dd className="font-mono text-ice-50">{formatOre(order.subtotalOre)}</dd>
             </div>
+            {order.discountOre > 0 ? (
+              <div className="flex justify-between gap-4">
+                <dt className="text-ice-50/60">
+                  Rabatt{order.discountCode ? ` (${order.discountCode})` : ""}
+                </dt>
+                <dd className="font-mono text-ice">−{formatOre(order.discountOre)}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between gap-4">
               <dt className="text-ice-50/60">Frakt</dt>
               <dd className="font-mono text-ice-50">

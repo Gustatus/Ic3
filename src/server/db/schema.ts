@@ -237,6 +237,10 @@ export const orders = pgTable(
     /** VAT contained in total_ore (prices are VAT-inclusive). 0 if not VAT-registered. */
     vatOre: integer("vat_ore").notNull(),
     refundedOre: integer("refunded_ore").notNull().default(0),
+    /** Code the customer used, as it was spelled when the order was made. */
+    discountCode: text("discount_code"),
+    /** Taken off the goods. total_ore is already net of it. */
+    discountOre: integer("discount_ore").notNull().default(0),
 
     paymentProvider: text("payment_provider"),
     paymentRef: text("payment_ref"),
@@ -538,6 +542,73 @@ export const campaigns = pgTable("campaigns", {
   createdAt,
   updatedAt,
 });
+
+/* ------------------------------------------------------------------------ *
+ * Discount codes
+ * ------------------------------------------------------------------------ */
+
+export const DISCOUNT_KINDS = ["percent", "fixed", "free_shipping"] as const;
+export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
+
+/**
+ * A code is never counted with a counter column: how many times it has been
+ * used is the number of orders that carry it and were not cancelled. A
+ * pending order holds its use until it is paid or released.
+ */
+export const discountCodes = pgTable("discount_codes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Stored upper-cased; customers may type it in any case. */
+  code: text("code").notNull().unique(),
+  kind: text("kind", { enum: DISCOUNT_KINDS }).notNull(),
+  /** percent: whole per cent (1–100). fixed: öre. free_shipping: unused (0). */
+  value: integer("value").notNull().default(0),
+  /** Goods value (before the discount) the basket must reach. */
+  minSubtotalOre: integer("min_subtotal_ore").notNull().default(0),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+  /** Null = unlimited. */
+  maxUses: integer("max_uses"),
+  oncePerCustomer: boolean("once_per_customer").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  note: text("note"),
+  createdAt,
+  updatedAt,
+});
+
+/* ------------------------------------------------------------------------ *
+ * Customer accounts — login by mailed link, no passwords
+ * ------------------------------------------------------------------------ */
+
+/** One-time login links. Only the hash is stored; the link itself is mailed. */
+export const customerLoginTokens = pgTable(
+  "customer_login_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [index("login_tokens_customer_idx").on(t.customerId)],
+);
+
+/** Logged-in browsers. Deleting the row logs that browser out for real. */
+export const customerSessions = pgTable(
+  "customer_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt,
+  },
+  (t) => [index("customer_sessions_customer_idx").on(t.customerId)],
+);
 
 /* ------------------------------------------------------------------------ *
  * Admin: settings, audit, throttling

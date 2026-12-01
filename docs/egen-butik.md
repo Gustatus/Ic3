@@ -245,6 +245,32 @@ Allt sker på **ic3sweden.se/admin**. Fungerar i mobilen.
 som görs direkt hos Mollie syns inte i admin, och då stämmer inte order och
 lager med verkligheten.
 
+### Rabattkoder
+
+Admin → **Rabattkoder**. En kod ger procent eller kronor på varorna, eller fri
+frakt. Rabatten dras aldrig från frakten. Möjliga villkor: minsta köp, start-
+och slutdatum, max antal användningar, en gång per kund.
+
+- En kod räknas som använd så fort en order med den finns, även en obetald.
+  Betalas ordern aldrig blir användningen ledig igen.
+- En kod kan stängas av men inte ändras. Gör en ny kod om villkoren ska vara
+  andra, så stämmer historiken.
+- Gäller koden inte längre när kunden trycker Betala stoppas köpet med ett
+  meddelande — kunden debiteras aldrig fullt pris utan att ha sett det.
+- Bokföringsexporten har kolumnerna *Rabatt inkl. moms* och *Rabattkod*.
+- Fria fraktgränsen (om ni sätter en) räknas på varuvärdet **efter** rabatt.
+
+### Mitt konto
+
+Kunden loggar in på `/konto` med en länk som mejlas till adressen — inget
+lösenord. Länken gäller i 15 minuter och fungerar en gång. Där ser kunden sina
+betalda ordrar, kan ändra namn och mobilnummer och gå med i eller lämna
+klubben. Kontot är samma kundrad som redan finns i admin → Kunder; inget
+skapas av att någon ber om en länk.
+
+Utan mejltjänst (avsnitt 3.4) går länken inte att skicka. Sidan säger då att
+inloggningen öppnar snart i stället för att lova ett mejl.
+
 ---
 
 ## 6. Chatten och orderspårningen
@@ -313,6 +339,11 @@ Gäller oavsett vilket system som är påslaget:
 - Etikettutskrift på 2×4-ark förutsätter att PostNord levererar det lilla
   etikettformatet via API:t. Gör de inte det skrivs etiketterna ut en per
   sida.
+- Rabattkoder och kundkonton (2026-12-01) är provade lokalt och mot Mollies
+  testläge, inte i drift. Det finns inga kampanjpriser eller automatiska
+  erbjudanden — bara koder som kunden skriver in.
+- Villkor och integritetspolicy nämner ännu inte kundkontot, dess kaka
+  (`ic3_konto`) eller rabattkoder. Det ska in innan kontot öppnas.
 - Villkor och integritetspolicy är uppdaterade som **utkast**. De ska läsas
   och godkännas av er — ingen här intygar att de uppfyller lagen.
 - Enhetsekonomin är densamma som förut: frakten kostar 56,27 kr exkl. moms

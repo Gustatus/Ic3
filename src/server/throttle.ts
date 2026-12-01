@@ -3,4 +3,4 @@
  * must hold across serverless instances — admin login, order lookup.
  * The implementation lives with the admin auth code; this is its public door.
  */
-export { throttle, clearThrottle, type ThrottleResult } from "./admin/auth";
+export { throttle, clearThrottle, isThrottled, type ThrottleResult } from "./admin/auth";

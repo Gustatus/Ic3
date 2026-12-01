@@ -5,13 +5,26 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
+import {
+  accountOrders,
+  consumeLoginToken,
+  customerForSession,
+  endAllSessions,
+  endSession,
+  requestLoginLink,
+  setClubMembership,
+  updateProfile,
+} from "@/server/accounts";
 import { sendCampaign } from "@/server/campaigns";
 import { retryPayment, startCheckout, quoteCart } from "@/server/checkout";
-import { audienceCustomers, subscribe, unsubscribe } from "@/server/customers";
+import { anonymizeCustomer, audienceCustomers, subscribe, unsubscribe } from "@/server/customers";
 import { closeDb } from "@/server/db/client";
 import {
   campaigns,
+  customerLoginTokens,
+  customerSessions,
   customers,
+  discountCodes,
   emails,
   jobs,
   orders,
@@ -22,12 +35,13 @@ import {
 import { enqueue, PermanentJobError, claimNext, failJob } from "@/server/jobs/queue";
 import { runDueJobs } from "@/server/jobs/runner";
 import { createMessage } from "@/server/messages";
+import { CheckoutFailed } from "@/server/orders/create";
 import { refundOrder } from "@/server/orders/refund";
 import { markDelivered } from "@/server/orders/transitions";
 import { devProvider, devRefunds } from "@/server/payments/dev";
 import { syncPayment } from "@/server/payments/sync";
 import { listApprovedReviews, moderateReview, ratingSummary, submitReview } from "@/server/reviews";
-import { maybeTick } from "@/server/tick";
+import { maybeTick, runTick } from "@/server/tick";
 
 import { checkoutInput, db, resetDb, seedCap } from "./helpers";
 
@@ -188,7 +202,13 @@ describe("checkout page data", () => {
   it("charges no shipping on an empty cart", async () => {
     await seedCap(2);
     const quote = await quoteCart([], null);
-    expect(quote.totals).toEqual({ subtotalOre: 0, shippingOre: 0, totalOre: 0, vatOre: 0 });
+    expect(quote.totals).toEqual({
+      subtotalOre: 0,
+      discountOre: 0,
+      shippingOre: 0,
+      totalOre: 0,
+      vatOre: 0,
+    });
   });
 
   it("lets a customer try paying again for the same order", async () => {
@@ -371,5 +391,292 @@ describe("analytics never sees secret links", () => {
     );
     expect(safePath("/admin/ordrar/123")).toBeNull();
     expect(safePath("/shop", "?category=drop-01")).toBe("/shop?category=drop-01");
+  });
+});
+
+describe("discount codes — in the checkout", () => {
+  beforeEach(resetDb);
+
+  async function code(values: Partial<typeof discountCodes.$inferInsert> = {}) {
+    const [row] = await db()
+      .insert(discountCodes)
+      .values({ code: "VINTER20", kind: "percent", value: 20, ...values })
+      .returning();
+    return row;
+  }
+  const failure = async (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (err) => (err instanceof CheckoutFailed ? err.detail : Promise.reject(err)),
+    );
+
+  it("shows the discounted price in the checkout and charges exactly that", async () => {
+    const { variant } = await seedCap(3);
+    await code();
+    const quote = await quoteCart([{ variantId: variant.id, quantity: 1 }], null, undefined, " vinter20 ");
+    expect(quote.discount).toMatchObject({ code: "VINTER20", applied: true, label: "−20 %" });
+    expect(quote.totals).toMatchObject({ discountOre: 5980, totalOre: 28820 });
+
+    const started = await startCheckout(checkoutInput(variant.id, { discountCode: "vinter20" }), {
+      origin: ORIGIN,
+    });
+    expect(started.order).toMatchObject({
+      discountCode: "VINTER20",
+      discountOre: 5980,
+      subtotalOre: 29900,
+      totalOre: 28820,
+    });
+    // The amount paid must equal the order total, or the order is flagged.
+    devProvider.settle(started.order.paymentRef!, "paid", "swish");
+    await syncPayment(started.order.paymentRef!);
+    const [paid] = await db().select().from(orders).where(eq(orders.id, started.order.id));
+    expect(paid.status).toBe("paid");
+    expect(paid.attention).toBeNull();
+  });
+
+  it("stops the order when the code does not apply — never full price by surprise", async () => {
+    const { variant } = await seedCap(3);
+    const detail = await failure(
+      startCheckout(checkoutInput(variant.id, { discountCode: "FINNSINTE" }), { origin: ORIGIN }),
+    );
+    expect(detail).toMatchObject({ code: "discount" });
+    expect(await db().select().from(orders)).toHaveLength(0);
+    // The stock that was reserved inside the failed transaction is free again.
+    const [v] = await db().select().from(variants).where(eq(variants.id, variant.id));
+    expect(v.stockReserved).toBe(0);
+  });
+
+  it("respects dates, the minimum basket and the switch", async () => {
+    const { variant } = await seedCap(3);
+    const lines = [{ variantId: variant.id, quantity: 1 }];
+    await code({ code: "GAMMAL", endsAt: new Date(Date.now() - 60_000) });
+    await code({ code: "SENARE", startsAt: new Date(Date.now() + 3_600_000) });
+    await code({ code: "STOR", minSubtotalOre: 50000 });
+    await code({ code: "AV", active: false });
+    for (const c of ["GAMMAL", "SENARE", "STOR", "AV"]) {
+      const quote = await quoteCart(lines, null, undefined, c);
+      expect(quote.discount?.applied, c).toBe(false);
+      expect(quote.totals.discountOre, c).toBe(0);
+    }
+    expect((await quoteCart(lines, null, undefined, "STOR")).discount?.message).toContain("500 kr");
+  });
+
+  it("gives the last use to one customer, and back when their order is cancelled", async () => {
+    const { variant } = await seedCap(5);
+    await code({ code: "FORST", maxUses: 1 });
+    const first = await startCheckout(checkoutInput(variant.id, { discountCode: "FORST" }), {
+      origin: ORIGIN,
+    });
+    expect(first.order.discountCode).toBe("FORST");
+
+    const second = await failure(
+      startCheckout(
+        checkoutInput(variant.id, { discountCode: "FORST", email: "bo@example.com" }),
+        { origin: ORIGIN },
+      ),
+    );
+    expect(second).toMatchObject({ code: "discount" });
+
+    // The first customer never pays: the payment dies and the hold is released.
+    devProvider.settle(first.order.paymentRef!, "expired");
+    await syncPayment(first.order.paymentRef!);
+    await db()
+      .update(orders)
+      .set({ reservationExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(orders.id, first.order.id));
+    await runTick("test");
+    const [released] = await db().select().from(orders).where(eq(orders.id, first.order.id));
+    expect(released.status).toBe("cancelled");
+
+    const third = await startCheckout(
+      checkoutInput(variant.id, { discountCode: "FORST", email: "bo@example.com" }),
+      { origin: ORIGIN },
+    );
+    expect(third.order.discountCode).toBe("FORST");
+  });
+
+  it("lets a once-per-customer code be used once per e-mail address", async () => {
+    const { variant } = await seedCap(5);
+    await code({ code: "VALKOMMEN", oncePerCustomer: true });
+    await paidOrder(variant.id, { discountCode: "VALKOMMEN" });
+    const again = await failure(
+      startCheckout(checkoutInput(variant.id, { discountCode: "VALKOMMEN" }), { origin: ORIGIN }),
+    );
+    expect(again).toMatchObject({ code: "discount", message: "Du har redan använt den här koden." });
+    const other = await startCheckout(
+      checkoutInput(variant.id, { discountCode: "VALKOMMEN", email: "bo@example.com" }),
+      { origin: ORIGIN },
+    );
+    expect(other.order.discountOre).toBe(5980);
+  });
+
+  it("lets a customer redo the checkout without losing their own code", async () => {
+    const { variant } = await seedCap(5);
+    await code({ code: "ENGANG", oncePerCustomer: true, maxUses: 1 });
+    const first = await startCheckout(checkoutInput(variant.id, { discountCode: "ENGANG" }), {
+      origin: ORIGIN,
+    });
+    // They back out of the payment page, fix the address and press Betala again.
+    const second = await startCheckout(
+      checkoutInput(variant.id, {
+        discountCode: "ENGANG",
+        address1: "Storgatan 14",
+        supersedes: first.order.publicToken,
+      }),
+      { origin: ORIGIN },
+    );
+    expect(second.order.discountOre).toBe(5980);
+    const [old] = await db().select().from(orders).where(eq(orders.id, first.order.id));
+    expect(old.status).toBe("cancelled");
+
+    // Somebody else naming that order gets nothing out of it.
+    const other = await failure(
+      startCheckout(
+        checkoutInput(variant.id, {
+          discountCode: "ENGANG",
+          email: "bo@example.com",
+          supersedes: second.order.publicToken,
+        }),
+        { origin: ORIGIN },
+      ),
+    );
+    expect(other).toMatchObject({ code: "discount" });
+  });
+
+  it("logs a deleted customer out and keeps them out", async () => {
+    const { variant } = await seedCap(3);
+    await paidOrder(variant.id);
+    const { url } = await requestLoginLink("anna.test@example.com");
+    const session = await consumeLoginToken(new URL(url!).searchParams.get("t")!);
+    const pendingLink = await requestLoginLink("anna.test@example.com");
+    await anonymizeCustomer(session!.customerId);
+    expect(await customerForSession(session!.sessionToken)).toBeNull();
+    expect(await consumeLoginToken(new URL(pendingLink.url!).searchParams.get("t")!)).toBeNull();
+  });
+
+  it("still charges shipping when a code takes 100 % off the goods", async () => {
+    const { variant } = await seedCap(3);
+    await code({ code: "GRATIS", kind: "percent", value: 100 });
+    const quote = await quoteCart([{ variantId: variant.id, quantity: 1 }], null, undefined, "GRATIS");
+    // Shipping is still charged, so 100 % off the goods leaves 49 kr to pay.
+    expect(quote.discount?.applied).toBe(true);
+    expect(quote.totals.totalOre).toBe(4900);
+  });
+});
+
+describe("customer accounts — login by mailed link", () => {
+  beforeEach(resetDb);
+
+  const tokenOf = (url: string) => new URL(url).searchParams.get("t")!;
+
+  it("mails a link only to an address that belongs to a customer", async () => {
+    const stranger = await requestLoginLink("nobody@example.com");
+    expect(stranger.sent).toBe(false);
+    expect(await db().select().from(customerLoginTokens)).toHaveLength(0);
+    expect(await db().select().from(emails)).toHaveLength(0);
+
+    const { variant } = await seedCap(3);
+    await paidOrder(variant.id);
+    const before = (await db().select().from(emails)).length;
+    const known = await requestLoginLink(" Anna.Test@Example.com ");
+    expect(known.sent).toBe(true);
+    const mails = await db().select().from(emails);
+    expect(mails).toHaveLength(before + 1);
+    expect(mails.some((m) => m.template === "login_link" && m.toAddress === "anna.test@example.com")).toBe(true);
+  });
+
+  it("stores only a hash of the link, and the link works exactly once", async () => {
+    const { variant } = await seedCap(3);
+    await paidOrder(variant.id);
+    const { url } = await requestLoginLink("anna.test@example.com");
+    const token = tokenOf(url!);
+    expect(url).toContain("/konto/verifiera?t=");
+    const [stored] = await db().select().from(customerLoginTokens);
+    expect(stored.tokenHash).not.toBe(token);
+    expect(stored.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+
+    const first = await consumeLoginToken(token);
+    expect(first).not.toBeNull();
+    expect(await consumeLoginToken(token)).toBeNull();
+    expect(await consumeLoginToken("x".repeat(43))).toBeNull();
+
+    const customer = await customerForSession(first!.sessionToken);
+    expect(customer?.email).toBe("anna.test@example.com");
+    const [session] = await db().select().from(customerSessions);
+    expect(session.tokenHash).not.toBe(first!.sessionToken);
+  });
+
+  it("refuses a link that has expired", async () => {
+    const { variant } = await seedCap(3);
+    await paidOrder(variant.id);
+    const { url } = await requestLoginLink("anna.test@example.com");
+    await db()
+      .update(customerLoginTokens)
+      .set({ expiresAt: new Date(Date.now() - 1000) });
+    expect(await consumeLoginToken(tokenOf(url!))).toBeNull();
+  });
+
+  it("logs out for real: one browser, or every browser", async () => {
+    const { variant } = await seedCap(3);
+    await paidOrder(variant.id);
+    const login = async () =>
+      (await consumeLoginToken(tokenOf((await requestLoginLink("anna.test@example.com")).url!)))!;
+    const phone = await login();
+    const laptop = await login();
+
+    await endSession(phone.sessionToken);
+    expect(await customerForSession(phone.sessionToken)).toBeNull();
+    expect(await customerForSession(laptop.sessionToken)).not.toBeNull();
+
+    await endAllSessions(laptop.customerId);
+    expect(await customerForSession(laptop.sessionToken)).toBeNull();
+    expect(await customerForSession(undefined)).toBeNull();
+  });
+
+  it("shows a customer their own paid orders and nobody else's", async () => {
+    const { variant } = await seedCap(6);
+    const mine = await paidOrder(variant.id);
+    await paidOrder(variant.id, { email: "bo@example.com" });
+    // An unpaid checkout of mine is not order history.
+    await startCheckout(checkoutInput(variant.id), { origin: ORIGIN });
+
+    const [anna] = await db()
+      .select()
+      .from(customers)
+      .where(eq(customers.email, "anna.test@example.com"));
+    const [order] = await db().select().from(orders).where(eq(orders.id, mine));
+    const history = await accountOrders(anna);
+    expect(history.map((o) => o.number)).toEqual([order.number]);
+    expect(history[0].publicToken).toBe(order.publicToken);
+  });
+
+  it("saves the profile and switches club membership with consent", async () => {
+    const { variant } = await seedCap(3);
+    await paidOrder(variant.id);
+    const [anna] = await db().select().from(customers);
+
+    expect(await updateProfile(anna.id, { firstName: " Anna ", lastName: "Ny", phone: "abc" })).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await updateProfile(anna.id, { firstName: " Anna ", lastName: "Ny", phone: "070-123 45 67" }),
+    ).toEqual({ ok: true });
+
+    await setClubMembership(anna.id, true);
+    let [row] = await db().select().from(customers);
+    expect(row).toMatchObject({
+      firstName: "Anna",
+      lastName: "Ny",
+      phone: "+46701234567",
+      clubMember: true,
+      marketingConsent: true,
+      consentSource: "konto",
+    });
+    expect(row.unsubscribedAt).toBeNull();
+
+    await setClubMembership(anna.id, false);
+    [row] = await db().select().from(customers);
+    expect(row).toMatchObject({ clubMember: false, marketingConsent: false });
+    expect(row.unsubscribedAt).not.toBeNull();
   });
 });

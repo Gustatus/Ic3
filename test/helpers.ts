@@ -9,7 +9,8 @@ export const db = () => getDb();
 /** Empty every table and restart order numbering — each test starts clean. */
 export async function resetDb(): Promise<void> {
   await getDb().execute(sql`
-    TRUNCATE audit_log, campaigns, collections, customers, emails, jobs, messages,
+    TRUNCATE audit_log, campaigns, collections, customer_login_tokens,
+      customer_sessions, customers, discount_codes, emails, jobs, messages,
       order_events, order_items, orders, products, rate_limits, refunds, reviews,
       settings, shipments, stock_movements, variants, webhook_events
     RESTART IDENTITY CASCADE

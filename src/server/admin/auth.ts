@@ -112,6 +112,24 @@ export async function throttle(
   }
 }
 
+/**
+ * Läser spärren utan att räkna upp den: är nyckeln redan över gränsen?
+ * Används där bara MISSLYCKADE försök ska räknas (gissade rabattkoder).
+ */
+export async function isThrottled(key: string, limit: number): Promise<boolean> {
+  if (!isDbConfigured) return false;
+  try {
+    const [row] = await getDb()
+      .select()
+      .from(rateLimits)
+      .where(sql`${rateLimits.key} = ${key} AND ${rateLimits.resetAt} > now()`)
+      .limit(1);
+    return !!row && row.count >= limit;
+  } catch {
+    return false;
+  }
+}
+
 /** Nollställ räknaren efter en lyckad inloggning. */
 export async function clearThrottle(key: string): Promise<void> {
   if (!isDbConfigured) return;

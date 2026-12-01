@@ -195,6 +195,21 @@ async function main() {
   for (const method of WANTED) {
     await attempt(`checkout body, SEK, ${method}`, buildPayment({ ...input, method }));
   }
+  // The same order with a 20 % code: one negative "discount" line. Klarna
+  // refuses a payment whose lines do not add up to the amount.
+  const discounted = {
+    ...order,
+    discountCode: "PROBE20",
+    discountOre: 5980,
+    totalOre: 28820,
+    vatOre: 5764,
+  } as CreatePaymentInput["order"];
+  for (const method of WANTED) {
+    await attempt(
+      `discounted body, SEK, ${method}`,
+      buildPayment({ ...input, order: discounted, method }),
+    );
+  }
   await attempt("minimal body, SEK", minimal("SEK"));
   await attempt("minimal body, EUR", minimal("EUR"));
 
@@ -226,6 +241,10 @@ async function main() {
   for (const method of WANTED) {
     const o = outcome.get(`checkout body, SEK, ${method}`);
     say(`  ${method.padEnd(11)} ${o?.ok ? "works in test mode" : "refused in test mode"}`);
+  }
+  for (const method of WANTED) {
+    const o = outcome.get(`discounted body, SEK, ${method}`);
+    say(`  ${method.padEnd(11)} ${o?.ok ? "accepts a discount line" : "REFUSES the discount line"}`);
   }
   if (first?.url) {
     say(`\nTest payment page for ${first.id} (pick an outcome there to see Mollie's test screen):`);

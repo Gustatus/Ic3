@@ -5,6 +5,9 @@ import { maybeTick } from "@/server/tick";
 import { getPaymentProvider } from "@/server/payments";
 import type { ShopPaymentOption, ShopQuote } from "@/lib/types";
 
+import { clientKey } from "@/lib/rate-limit";
+import { isThrottled, throttle } from "@/server/throttle";
+
 import { json, readJson, shopClosed, tooMany } from "../_lib/guard";
 
 export const runtime = "nodejs";
@@ -35,8 +38,34 @@ export async function POST(req: Request) {
   const shippingMethod =
     typeof body?.shippingMethod === "string" ? body.shippingMethod.slice(0, 60) : null;
 
+  const discountCode =
+    typeof body?.discountCode === "string" && body.discountCode.trim()
+      ? body.discountCode.slice(0, 40)
+      : null;
+  // Guessing codes is the one thing this route can be abused for. Only wrong
+  // codes are counted — a customer with a valid code can re-price the cart as
+  // often as they like — and while blocked, no code is looked up at all.
+  const guessKey = clientKey(req, "shop-discount-miss");
+  const GUESS_LIMIT = 8;
+  const blocked = discountCode ? await isThrottled(guessKey, GUESS_LIMIT) : false;
+
   try {
-    const quote = await quoteCart(lines, shippingMethod);
+    const quote = await quoteCart(
+      lines,
+      shippingMethod,
+      undefined,
+      blocked ? null : discountCode,
+    );
+    if (blocked && discountCode) {
+      quote.discount = {
+        code: discountCode.trim().toUpperCase().slice(0, 32),
+        applied: false,
+        label: null,
+        message: "För många försök med rabattkod. Vänta en stund och försök igen.",
+      };
+    } else if (quote.discount && !quote.discount.applied) {
+      await throttle(guessKey, GUESS_LIMIT, 15 * 60_000);
+    }
     // A customer in the checkout is a good moment to release stock held by
     // abandoned checkouts — runs in the background, at most every ten minutes.
     waitUntil(maybeTick("kassa"));
