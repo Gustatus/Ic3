@@ -18,7 +18,7 @@ export async function OwnTerms() {
     <>
       <span className="chip">Legal</span>
       <h1>IC3 — Köpvillkor</h1>
-      <p>Senast uppdaterad: 2026-11-28</p>
+      <p>Senast uppdaterad: 2026-12-09</p>
       <p>
         De här villkoren gäller när du handlar på ic3sweden.se. Läs dem innan du
         slutför ett köp — du godkänner dem i kassan.
@@ -53,7 +53,19 @@ export async function OwnTerms() {
         Väljer du Klarna gäller dessutom Klarnas egna villkor.
       </p>
 
-      <h2>4. Leverans</h2>
+      <h2>4. Rabattkoder</h2>
+      <p>
+        En rabattkod skrivs in i kassan och gäller på varorna, inte på frakten
+        (om koden inte uttryckligen ger fri frakt). Villkoren för en kod — till
+        exempel minsta köp, giltighetstid, hur många gånger den kan användas och
+        om den gäller en gång per kund — står där koden delas ut. Koder kan inte
+        kombineras, bytas mot pengar eller användas i efterhand på en redan
+        lagd order. Gäller koden inte längre när du betalar säger kassan det
+        innan du debiteras. Ångrar du ett köp med rabatt får du tillbaka det du
+        faktiskt betalade.
+      </p>
+
+      <h2>5. Leverans</h2>
       <p>
         Vi skickar inom Sverige med PostNord. Ordern packas normalt inom 1–3
         arbetsdagar och leveransen tar därefter vanligtvis 2–4 arbetsdagar. Du
@@ -62,7 +74,7 @@ export async function OwnTerms() {
         har du de rättigheter som följer av konsumentköplagen.
       </p>
 
-      <h2>5. Ångerrätt</h2>
+      <h2>6. Ångerrätt</h2>
       <p>
         Du har 14 dagars ångerrätt enligt distansavtalslagen. Tiden räknas från
         den dag du tar emot varan. Meddela oss på{" "}
@@ -85,7 +97,7 @@ export async function OwnTerms() {
         </li>
       </ul>
 
-      <h2>6. Reklamation</h2>
+      <h2>7. Reklamation</h2>
       <p>
         Är varan felaktig har du rätt att reklamera enligt konsumentköplagen —
         upp till tre år från köpet. Hör av dig inom skälig tid från att du
@@ -94,26 +106,34 @@ export async function OwnTerms() {
         reklamation står vi för returfrakten.
       </p>
 
-      <h2>7. Tvist</h2>
+      <h2>8. Tvist</h2>
       <p>
         Kan vi inte lösa en tvist tillsammans kan du vända dig till Allmänna
         reklamationsnämnden (ARN), arn.se.
       </p>
 
-      <h2>8. Omdömen</h2>
+      <h2>9. Omdömen</h2>
       <p>
         Omdömen på sajten kan bara lämnas av kunder som har köpt varan, via en
         personlig länk som skickas efter leverans. Vi läser varje omdöme innan
         det publiceras, men vi tar inte bort omdömen för att de är negativa.
       </p>
 
-      <h2>9. Personuppgifter</h2>
+      <h2>10. Mitt konto</h2>
+      <p>
+        Du behöver inget konto för att handla. Vill du se dina ordrar loggar du
+        in på <Link href="/konto">Mitt konto</Link> med en länk som mejlas till
+        din e-postadress. Kontot är kostnadsfritt och du kan be oss ta bort det
+        när som helst.
+      </p>
+
+      <h2>11. Personuppgifter</h2>
       <p>
         Hur vi hanterar dina personuppgifter beskrivs i vår{" "}
         <Link href="/legal/integritet">integritetspolicy</Link>.
       </p>
 
-      <h2>10. Ändringar</h2>
+      <h2>12. Ändringar</h2>
       <p>
         Vi kan uppdatera villkoren. För ditt köp gäller de villkor som låg på
         sajten när du lade ordern.

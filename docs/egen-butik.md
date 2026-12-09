@@ -11,6 +11,44 @@ påverkar den levande butiken förrän dess.
 
 ---
 
+## 0. Läget 9 december 2026 — vad som är kvar
+
+**Klart**
+
+- Mollie-konto och bankkonto (verifierat enligt ägaren 2026-12-09).
+- Testsajt `test.ic3sweden.se` (gren `shop-test`) med egen butik påslagen,
+  simulerade fraktsedlar och en Neon-databas för förhandsvisningar.
+- `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` och `CRON_SECRET` satta i Vercel
+  för Preview och Production (2026-12-09).
+- Databasen migreras och produkten läggs in **automatiskt vid varje
+  driftsättning** som har `DATABASE_URL` (`scripts/vercel-build.sh`). Ingen
+  behöver köra `db:migrate` för hand längre. Lagret rörs aldrig.
+- Köpvillkor och integritetspolicy nämner nu Mitt konto, kakan `ic3_konto`
+  och rabattkoder (fortfarande utkast att godkänna, se 9).
+
+**Kvar — i den här ordningen**
+
+| # | Vad | Vem | Var |
+|---|---|---|---|
+| 1 | Kontrollera att Swish, Kort och Klarna står som *Aktiverad* | Ägaren | Mollie → Inställningar → Online betalningar |
+| 2 | Skapa Mollie-nycklar (test + live), kopiera dem direkt | Ägaren | Mollie → Utvecklare → API-nycklar |
+| 3 | `MOLLIE_API_KEY=test_…` för Preview | Ägaren | Vercel → ic3 → Settings → Environment Variables |
+| 4 | Eget Resend-konto för IC3 och domänen `ic3sweden.se` där | Ägaren | resend.com (inte Gustatus-kontot) |
+| 5 | Resends DNS-poster in i Loopia (se 3.4) | Ägaren | Loopia → ic3sweden.se → DNS-editor |
+| 6 | `RESEND_API_KEY` + `EMAIL_FROM` i Vercel | Ägaren | Vercel |
+| 7 | Org.nr, adress, telefon, momsfrågan | Ägaren | test.ic3sweden.se/admin → Inställningar |
+| 8 | Testköp hela vägen på testsajten | Ägaren | test.ic3sweden.se |
+| 9 | Läsa och godkänna villkor + integritetspolicy | Ägaren | /legal/villkor, /legal/integritet |
+| 10 | Koppla databasen till **Production** | Ägaren | Vercel → Storage → databasen → Connect Project → Production |
+| 11 | `read_orders` på Shopify-appen, sedan import | Ägaren | Shopify → Appar → IC3 Site Backend; admin → Inställningar |
+| 12 | Vercel Pro (butik som tar betalt) | Ägaren | Vercel → Settings → Billing |
+| 13 | Slå i gren till `main`, live-nyckel, slå om | Ägaren säger ja | Avsnitt 4, steg 5–7 |
+
+PostNord-API (3.3) är inget släppkrav: butiken går i manuellt läge tills
+PostNord godkänt.
+
+---
+
 ## 1. Vad som byts ut
 
 | Förut | Nu |
@@ -111,15 +149,19 @@ Mollie kräver att sajten visar priser, villkor och kontaktuppgifter — se 3.5.
 ### 3.2 Databas (10 minuter)
 
 Vercel → Project `ic3` → Storage → **Neon Postgres** → Create. Då läggs
-`DATABASE_URL` in automatiskt. Kör sedan en gång:
+`DATABASE_URL` in automatiskt. Gratisnivån räcker gott för butikens storlek.
 
-```
-npm run db:migrate
-npm run db:seed
-```
+Migreringar och produktraden sköts av driftsättningen själv
+(`scripts/vercel-build.sh`, körs av Vercel via `vercel-build`): finns
+`DATABASE_URL` körs `db:migrate` och `db:seed` före bygget. Båda går att
+köra om — redan körda migreringar hoppas över och ett befintligt lagersaldo
+skrivs aldrig över. Produkten skapas med 0 i lager; rätt saldo kommer från
+importen (4.3) eller sätts under Lager.
 
-mot produktionsdatabasen (med `DATABASE_URL` satt i terminalen). Gratisnivån
-räcker gott för butikens storlek.
+**Produktion:** databasen som finns idag är bara kopplad till Preview.
+Antingen kopplar ni samma databas även till Production (enklast — då följer
+testordrar med, rensa dem eller börja om), eller skapar en ny för Production.
+Välj en ny om ni vill hålla testordrar borta från bokföringen.
 
 ### 3.3 PostNord: API-nyckel (väntetid: okänd, PostNord godkänner)
 
@@ -156,6 +198,24 @@ Mejlen skickas via Resend. Två val som är era:
 - **Verifiera `ic3sweden.se`** i Resend: tre DNS-poster hos den som sköter
   domänen. Sätt sedan `RESEND_API_KEY` och
   `EMAIL_FROM="IC3SWEDEN <order@ic3sweden.se>"`.
+
+**Så läggs posterna in i Loopia.** Domänen ligger hos Loopia (namnservrar
+`ns1/ns2.loopia.se`). Resend visar exakta värden när domänen läggs till —
+DKIM-nyckeln är unik och måste kopieras därifrån. Med region EU ser det ut så
+här:
+
+| Loopia: underdomän | Typ | Värde |
+|---|---|---|
+| `send` | MX (prioritet 10) | `feedback-smtp.eu-west-1.amazonses.com` |
+| `send` | TXT | `v=spf1 include:amazonses.com ~all` |
+| `resend._domainkey` | TXT | den långa `p=…`-nyckeln från Resend |
+| `_dmarc` | TXT | `v=DMARC1; p=none;` (rekommenderas) |
+
+I Loopia Kundzon: ic3sweden.se → DNS-editor → *Lägg till underdomän* för
+varje namn ovan, sedan *Lägg till post*. Rör inte `@`, `www` eller `test` —
+de pekar på Vercel. Rör inte heller befintliga MX-poster på `@` om ni tar emot
+mejl på domänen. Tryck *Verify* i Resend; det brukar ta några minuter till en
+timme.
 
 Utan detta **skickas inga mejl** — de sparas i admin → Händelser och syns där,
 men kunden får ingenting. Det är därför det här steget är ett släppkrav.
@@ -342,8 +402,6 @@ Gäller oavsett vilket system som är påslaget:
 - Rabattkoder och kundkonton (2026-12-01) är provade lokalt och mot Mollies
   testläge, inte i drift. Det finns inga kampanjpriser eller automatiska
   erbjudanden — bara koder som kunden skriver in.
-- Villkor och integritetspolicy nämner ännu inte kundkontot, dess kaka
-  (`ic3_konto`) eller rabattkoder. Det ska in innan kontot öppnas.
 - Villkor och integritetspolicy är uppdaterade som **utkast**. De ska läsas
   och godkännas av er — ingen här intygar att de uppfyller lagen.
 - Enhetsekonomin är densamma som förut: frakten kostar 56,27 kr exkl. moms
