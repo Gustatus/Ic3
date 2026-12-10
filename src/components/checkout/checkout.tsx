@@ -61,6 +61,7 @@ const EMPTY: StoredForm = {
   confirmNoHouseNumber: false,
   shippingMethod: null,
   paymentMethod: null,
+  discountCode: null,
 };
 
 /** Order the fields appear in — the first one with an error gets focus. */
@@ -143,6 +144,9 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
     [lines],
   );
   const shippingChoice = form.shippingMethod;
+  const discountChoice = form.discountCode ?? null;
+  const [codeInput, setCodeInput] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hydrated || !formLoaded) return;
@@ -161,7 +165,11 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
         const res = await fetch("/api/shop/quote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lines: sent, shippingMethod: shippingChoice ?? undefined }),
+          body: JSON.stringify({
+            lines: sent,
+            shippingMethod: shippingChoice ?? undefined,
+            discountCode: discountChoice ?? undefined,
+          }),
           signal: controller.signal,
         });
         const data = (await res.json().catch(() => null)) as
@@ -182,6 +190,14 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
 
         setQuote(data);
         setQuoteState("ready");
+        if (data.discount && !data.discount.applied) {
+          // Keep the reason on screen, but stop sending a code that does not
+          // apply with every re-pricing of the cart.
+          setCodeError(data.discount.message);
+          set("discountCode", null);
+        } else if (data.discount?.applied) {
+          setCodeError(null);
+        }
         if (data.notices.length) {
           setNotices((prev) => [...new Set([...prev, ...data.notices])]);
         }
@@ -208,7 +224,7 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
     };
     // `lines` is represented by linesKey; the functions are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, formLoaded, linesKey, shippingChoice, quoteNonce]);
+  }, [hydrated, formLoaded, linesKey, shippingChoice, discountChoice, quoteNonce]);
 
   // begin_checkout — once, when the first priced cart is known.
   useEffect(() => {
@@ -301,6 +317,9 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
       marketingOptIn: form.marketingOptIn,
       confirmNoHouseNumber: form.confirmNoHouseNumber,
       customerNote: form.customerNote,
+      // Part of the signature: a changed code must make a new order, never
+      // return the earlier one at its old price.
+      ...(quote.discount?.applied ? { discountCode: quote.discount.code } : {}),
     };
     const signature = JSON.stringify(core);
 
@@ -383,6 +402,12 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
     if (res.status === 409) {
       // Stock changed under the customer — re-price so the cart shows it.
       setQuoteNonce((n) => n + 1);
+    }
+    if (data?.code === "discount") {
+      // The code stopped applying between the preview and the order (used
+      // up, expired). Take it off and show the real price before they pay.
+      set("discountCode", null);
+      setCodeError(data.error ?? null);
     }
     showFormError(
       data?.error ?? "Betalningen kunde inte startas just nu. Inget har dragits — försök igen.",
@@ -661,6 +686,69 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
           </Section>
 
           <Section step="04" title="Betalning">
+            <div className="mb-6">
+              <label
+                htmlFor="co-discount"
+                className="block text-xs uppercase tracking-[0.2em] text-ice-50/60"
+              >
+                Rabattkod
+              </label>
+              {quote?.discount?.applied ? (
+                <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ice-50">
+                  <span className="rounded-md border border-ice/40 bg-ice/10 px-3 py-1.5 font-mono tracking-wider">
+                    {quote.discount.code}
+                  </span>
+                  <span className="text-ice-50/70">{quote.discount.label}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      set("discountCode", null);
+                      setCodeInput("");
+                    }}
+                    className="text-ice underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
+                  >
+                    Ta bort
+                  </button>
+                </p>
+              ) : (
+                <>
+                  <div className="mt-2 flex gap-3">
+                    <input
+                      id="co-discount"
+                      name="discount"
+                      value={codeInput}
+                      onChange={(e) => {
+                        setCodeInput(e.target.value.toUpperCase());
+                        setCodeError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter") return;
+                        // Enter here applies the code; it must not submit the order.
+                        e.preventDefault();
+                        if (codeInput.trim()) set("discountCode", codeInput.trim());
+                      }}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      maxLength={32}
+                      aria-describedby="co-discount-msg"
+                      className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-3 font-mono text-base uppercase tracking-wider text-ice-50 transition-colors focus:border-ice focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
+                    />
+                    <button
+                      type="button"
+                      disabled={!codeInput.trim() || quoteBusy}
+                      onClick={() => set("discountCode", codeInput.trim())}
+                      className="rounded-lg border border-white/15 px-5 py-3 font-display text-sm uppercase tracking-[0.2em] text-ice-50 transition-colors hover:border-ice hover:text-ice focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Använd
+                    </button>
+                  </div>
+                  <p id="co-discount-msg" role="status" className="mt-2 min-h-5 text-sm text-ember">
+                    {codeError ?? ""}
+                  </p>
+                </>
+              )}
+            </div>
             {paymentMethods.length ? (
               <fieldset className="grid gap-3">
                 <legend className="sr-only">Välj betalsätt</legend>

@@ -173,6 +173,12 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
                 <dt>Delsumma</dt>
                 <dd>{formatOre(order.subtotalOre)}</dd>
               </div>
+              {order.discountCode ? (
+                <div className="flex justify-between text-ice-50/65">
+                  <dt>Rabatt — {order.discountCode}</dt>
+                  <dd>{order.discountOre > 0 ? `−${formatOre(order.discountOre)}` : "Fri frakt"}</dd>
+                </div>
+              ) : null}
               <div className="flex justify-between text-ice-50/65">
                 <dt>Frakt — {order.shippingLabel}</dt>
                 <dd>{order.shippingOre ? formatOre(order.shippingOre) : "Fri frakt"}</dd>
@@ -384,8 +390,10 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
                             r.status === "succeeded" ? "ok" : r.status === "failed" ? "danger" : "warn"
                           }
                         >
+                          {/* "succeeded" = the provider accepted the refund; the
+                              money reaches the customer some bank days later. */}
                           {r.status === "succeeded"
-                            ? "Genomförd"
+                            ? "Skickad till betalleverantören"
                             : r.status === "failed"
                               ? "Misslyckades"
                               : "Pågår"}

@@ -38,6 +38,7 @@ function groups(counts: ShellCounts): { title: string; items: Item[] }[] {
         { href: "/admin/kunder", label: "Kunder" },
         { href: "/admin/klubb", label: "Klubb & prenumeranter" },
         { href: "/admin/utskick", label: "Utskick" },
+        { href: "/admin/rabatter", label: "Rabattkoder" },
         { href: "/admin/recensioner", label: "Omdömen", count: counts?.reviews },
         { href: "/admin/meddelanden", label: "Meddelanden", count: counts?.messages },
       ],

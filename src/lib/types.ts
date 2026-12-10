@@ -116,6 +116,8 @@ export type ShopPaymentOption = {
 
 export type ShopTotals = {
   subtotalOre: number;
+  /** Avdrag från varorna genom rabattkod. 0 utan kod. */
+  discountOre: number;
   shippingOre: number;
   totalOre: number;
   vatOre: number;
@@ -129,6 +131,8 @@ export type ShopQuote = {
   shippingMethod: string | null;
   totals: ShopTotals;
   vatRegistered: boolean;
+  /** Satt när en rabattkod skickades: antingen använd, eller varför inte. */
+  discount: { code: string; applied: boolean; label: string | null; message: string | null } | null;
   /** Tom lista = betalsättet väljs på betalleverantörens sida. */
   paymentMethods: ShopPaymentOption[];
 };

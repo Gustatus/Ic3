@@ -9,8 +9,10 @@ import { orderConfirmation } from "@/server/email/templates";
 import { backoffMs } from "@/server/jobs/queue";
 import { formatOre, parseKronor, vatFromGross } from "@/server/money";
 import { computeTotals } from "@/server/orders/create";
+import { allocateDiscount, discountAmount, discountLabel } from "@/server/orders/discount-math";
 import { buildPayment } from "@/server/payments/mollie";
 import { DEFAULT_SETTINGS, settingsGaps } from "@/server/settings";
+import { parseStockholm } from "@/server/stockholm-time";
 import {
   normalizePhone,
   normalizePostalCode,
@@ -37,7 +39,13 @@ describe("money", () => {
       4900,
       { freeShippingThresholdOre: null, vatRegistered: true },
     );
-    expect(t).toEqual({ subtotalOre: 29900, shippingOre: 4900, totalOre: 34800, vatOre: 6960 });
+    expect(t).toEqual({
+      subtotalOre: 29900,
+      discountOre: 0,
+      shippingOre: 4900,
+      totalOre: 34800,
+      vatOre: 6960,
+    });
   });
 
   it("shows no VAT when the company is not VAT-registered", () => {
@@ -369,6 +377,125 @@ describe("Mollie payment request", () => {
 
   it("ignores a payment method it does not know", () => {
     expect((buildPayment({ ...input, method: "bitcoin" }) as any).method).toBeUndefined();
+  });
+});
+
+describe("discount codes — the arithmetic", () => {
+  const cap = [{ unitPriceOre: 29900, quantity: 1, vatRateBp: 2500 }];
+  const cfg = { freeShippingThresholdOre: null, vatRegistered: true };
+
+  it("takes a percentage off the goods only, never off shipping", () => {
+    const t = computeTotals(cap, 4900, cfg, { kind: "percent", percent: 20 });
+    expect(t).toEqual({
+      subtotalOre: 29900,
+      discountOre: 5980,
+      shippingOre: 4900,
+      totalOre: 28820,
+      // 59,80 on the cap − 11,96 on the discount + 9,80 on shipping
+      vatOre: 5980 - 1196 + 980,
+    });
+  });
+
+  it("never takes more than the goods are worth", () => {
+    expect(discountAmount({ kind: "fixed", amountOre: 99900 }, 29900)).toBe(29900);
+    expect(discountAmount({ kind: "percent", percent: 250 }, 29900)).toBe(29900);
+    expect(discountAmount({ kind: "free_shipping" }, 29900)).toBe(0);
+    expect(discountAmount(null, 29900)).toBe(0);
+  });
+
+  it("makes shipping free with a free-shipping code and touches nothing else", () => {
+    const t = computeTotals(cap, 4900, cfg, { kind: "free_shipping" });
+    expect(t).toMatchObject({ discountOre: 0, shippingOre: 0, totalOre: 29900, vatOre: 5980 });
+  });
+
+  it("measures the free-shipping threshold after the discount", () => {
+    const threshold = { freeShippingThresholdOre: 29900, vatRegistered: true };
+    expect(computeTotals(cap, 4900, threshold).shippingOre).toBe(0);
+    // 299 − 50 = 249 kr of goods no longer reaches the 299 kr threshold.
+    expect(
+      computeTotals(cap, 4900, threshold, { kind: "fixed", amountOre: 5000 }).shippingOre,
+    ).toBe(4900);
+  });
+
+  it("splits a discount over VAT rates so the parts add up to the öre", () => {
+    const parts = allocateDiscount(
+      [
+        { lineTotalOre: 29900, vatRateBp: 2500 },
+        { lineTotalOre: 9900, vatRateBp: 1200 },
+        { lineTotalOre: 3300, vatRateBp: 600 },
+      ],
+      10001,
+    );
+    expect(parts.reduce((s, p) => s + p.amountOre, 0)).toBe(10001);
+    expect(parts.map((p) => p.vatRateBp)).toEqual([2500, 1200, 600]);
+    expect(allocateDiscount([{ lineTotalOre: 29900, vatRateBp: 2500 }], 0)).toEqual([]);
+  });
+
+  it("labels a rule the way a customer reads it", () => {
+    expect(discountLabel({ kind: "percent", percent: 20 })).toBe("−20 %");
+    expect(discountLabel({ kind: "fixed", amountOre: 5000 })).toBe("−50 kr");
+    expect(discountLabel({ kind: "free_shipping" })).toBe("Fri frakt");
+  });
+});
+
+describe("dates typed in admin are Swedish time, wherever the server runs", () => {
+  it("reads winter time as UTC+1 and summer time as UTC+2", () => {
+    expect(parseStockholm("2026-12-24T18:00")?.toISOString()).toBe("2026-12-24T17:00:00.000Z");
+    expect(parseStockholm("2026-07-01T18:00")?.toISOString()).toBe("2026-07-01T16:00:00.000Z");
+  });
+
+  it("takes a bare date as the whole day", () => {
+    expect(parseStockholm("2026-12-24")?.toISOString()).toBe("2026-12-23T23:00:00.000Z");
+    expect(parseStockholm("2026-12-24", true)?.toISOString()).toBe("2026-12-24T22:59:59.000Z");
+  });
+
+  it("refuses dates that do not exist", () => {
+    expect(parseStockholm("2026-02-31")).toBeNull();
+    expect(parseStockholm("2026-12-24T25:00")).toBeNull();
+    expect(parseStockholm("i morgon")).toBeNull();
+  });
+});
+
+describe("Mollie payment request with a discount", () => {
+  const base = {
+    items,
+    method: "klarna",
+    returnUrl: "https://ic3sweden.se/order/tok",
+    cancelUrl: "https://ic3sweden.se/kassa?avbruten=1",
+    webhookUrl: "https://ic3sweden.se/api/webhooks/payments/mollie",
+  };
+  const discounted = {
+    ...order,
+    discountCode: "VINTER20",
+    discountOre: 5980,
+    totalOre: 28820,
+    vatOre: 5764,
+  };
+
+  it("adds one negative discount line and still sums to the amount", () => {
+    const body = buildPayment({ ...base, order: discounted }) as any;
+    expect(body.amount.value).toBe("288.20");
+    expect(body.lines.map((l: any) => l.type)).toEqual(["physical", "discount", "shipping_fee"]);
+    const line = body.lines[1];
+    expect(line.totalAmount.value).toBe("-59.80");
+    expect(line.unitPrice.value).toBe("-59.80");
+    expect(line.vatAmount.value).toBe("-11.96");
+    expect(line.description).toBe("Rabatt – VINTER20");
+    const sum = body.lines.reduce((s: number, l: any) => s + Number(l.totalAmount.value), 0);
+    expect(sum.toFixed(2)).toBe(body.amount.value);
+    // The VAT on the lines is the VAT on the order.
+    const vat = body.lines.reduce((s: number, l: any) => s + Number(l.vatAmount.value), 0);
+    expect(Math.round(vat * 100)).toBe(discounted.vatOre);
+  });
+
+  it("sends exactly the same request as before when there is no discount", () => {
+    const plain = buildPayment({ ...base, order }) as any;
+    const explicitZero = buildPayment({
+      ...base,
+      order: { ...order, discountCode: null, discountOre: 0 },
+    }) as any;
+    expect(explicitZero).toEqual(plain);
+    expect(plain.lines.map((l: any) => l.type)).toEqual(["physical", "shipping_fee"]);
   });
 });
 

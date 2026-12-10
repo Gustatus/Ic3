@@ -19,10 +19,13 @@ import { z } from "zod";
 import { audit } from "@/server/audit";
 import { sendCampaign, sendCampaignTest } from "@/server/campaigns";
 import { anonymizeCustomer, unsubscribe } from "@/server/customers";
+import { normalizeCode } from "@/server/discounts";
+import { parseStockholm } from "@/server/stockholm-time";
 import { getDb, isDbConfigured } from "@/server/db/client";
 import {
   campaigns,
   customers,
+  discountCodes,
   jobs,
   messages,
   orders,
@@ -966,6 +969,113 @@ export async function importShopifyAction(_: ActionState, fd: FormData): Promise
       message: report.errors.length === 0 ? (dryRun ? "Förhandsgranskning klar — inget är ändrat." : "Importen är klar.") : undefined,
       error: report.errors.length ? "Importen stötte på fel — se rapporten." : undefined,
       data: report,
+    };
+  });
+}
+
+/* ------------------------------------------------------------------------ *
+ * Rabattkoder
+ * ------------------------------------------------------------------------ */
+
+/** Datum från formuläret tolkas som svensk tid — servern går i UTC. */
+function parseWhen(raw: string, endOfDay: boolean): Date | null | "invalid" {
+  if (!raw) return null;
+  return parseStockholm(raw, endOfDay) ?? "invalid";
+}
+
+export async function createDiscountAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const code = normalizeCode(str(fd, "code"));
+    if (!code) {
+      return {
+        ok: false,
+        error: "Koden ska vara 3–32 tecken: A–Z, siffror, bindestreck eller understreck.",
+      };
+    }
+    const kind = str(fd, "kind");
+    if (kind !== "percent" && kind !== "fixed" && kind !== "free_shipping") {
+      return { ok: false, error: "Välj vad koden ger." };
+    }
+    let value = 0;
+    if (kind === "percent") {
+      value = Number(str(fd, "value").replace(",", "."));
+      if (!Number.isInteger(value) || value < 1 || value > 100) {
+        return { ok: false, error: "Ange procent som ett heltal mellan 1 och 100." };
+      }
+    } else if (kind === "fixed") {
+      const ore = parseKronor(str(fd, "value"));
+      if (ore === null || ore <= 0) return { ok: false, error: "Ange beloppet i kronor, t.ex. 50." };
+      value = ore;
+    }
+    const minRaw = str(fd, "minSubtotal");
+    const minSubtotalOre = minRaw ? parseKronor(minRaw) : 0;
+    if (minSubtotalOre === null || minSubtotalOre < 0) {
+      return { ok: false, error: "Minsta köp ska vara ett belopp i kronor." };
+    }
+    const maxRaw = str(fd, "maxUses");
+    const maxUses = maxRaw ? Number(maxRaw) : null;
+    if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) {
+      return { ok: false, error: "Max antal användningar ska vara ett heltal, eller tomt." };
+    }
+    const startsAt = parseWhen(str(fd, "startsAt"), false);
+    const endsAt = parseWhen(str(fd, "endsAt"), true);
+    if (startsAt === "invalid" || endsAt === "invalid") {
+      return { ok: false, error: "Datumet gick inte att läsa." };
+    }
+    if (startsAt && endsAt && endsAt <= startsAt) {
+      return { ok: false, error: "Slutdatumet måste ligga efter startdatumet." };
+    }
+
+    const db = getDb();
+    const [taken] = await db
+      .select({ id: discountCodes.id })
+      .from(discountCodes)
+      .where(eq(discountCodes.code, code))
+      .limit(1);
+    if (taken) return { ok: false, error: `Koden ${code} finns redan.` };
+    const [row] = await db
+      .insert(discountCodes)
+      .values({
+        code,
+        kind,
+        value,
+        minSubtotalOre,
+        maxUses,
+        startsAt,
+        endsAt,
+        oncePerCustomer: fd.get("oncePerCustomer") === "on",
+        note: str(fd, "note").slice(0, 300) || null,
+      })
+      .returning();
+    await log("discount.create", "discount", row.id, { code, kind, value, maxUses });
+    refresh();
+    return { ok: true, message: `Koden ${code} är skapad och gäller direkt.` };
+  });
+}
+
+export async function setDiscountActiveAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const id = uuid.safeParse(fd.get("discountId"));
+    if (!id.success) return { ok: false, error: "Koden finns inte." };
+    const db = getDb();
+    const [row] = await db
+      .select()
+      .from(discountCodes)
+      .where(eq(discountCodes.id, id.data))
+      .limit(1);
+    if (!row) return { ok: false, error: "Koden finns inte." };
+    const active = str(fd, "active") === "true";
+    await db
+      .update(discountCodes)
+      .set({ active, updatedAt: new Date() })
+      .where(eq(discountCodes.id, row.id));
+    await log("discount.set_active", "discount", row.id, { code: row.code, active });
+    refresh();
+    return {
+      ok: true,
+      message: active
+        ? `${row.code} gäller igen.`
+        : `${row.code} är avstängd. Ordrar som redan använt den påverkas inte.`,
     };
   });
 }

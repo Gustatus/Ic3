@@ -18,6 +18,7 @@ import { z } from "zod";
 
 import { getDb, type Db } from "../db/client";
 import { orderItems, orders, products, variants } from "../db/schema";
+import { checkDiscount } from "../discounts";
 import { reserve } from "../inventory";
 import { vatFromGross } from "../money";
 import { getSettings, type ShopSettings } from "../settings";
@@ -29,6 +30,7 @@ import {
   type AddressIssue,
 } from "../shipping/address";
 import { randomToken } from "../tokens";
+import { allocateDiscount, discountAmount, type DiscountRule } from "./discount-math";
 import { addOrderEvent } from "./events";
 import { cancelPendingOrder } from "./transitions";
 
@@ -63,6 +65,8 @@ export const checkoutSchema = z.object({
   supersedes: z.string().max(80).optional(),
   /** Payment method picked on the checkout page (swish, card, klarna …). */
   paymentMethod: z.string().max(40).optional(),
+  /** Discount code typed in the checkout. Checked again here, under a lock. */
+  discountCode: z.string().max(40).optional(),
 });
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;
@@ -71,7 +75,8 @@ export type CheckoutError =
   | { code: "invalid"; message: string; issues?: AddressIssue[] }
   | { code: "unavailable"; message: string; variantIds: string[] }
   | { code: "out_of_stock"; message: string; variantIds: string[] }
-  | { code: "shipping"; message: string };
+  | { code: "shipping"; message: string }
+  | { code: "discount"; message: string };
 
 export class CheckoutFailed extends Error {
   constructor(public detail: CheckoutError) {
@@ -84,32 +89,53 @@ export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;
 
 export type Totals = {
+  /** Goods before any discount. */
   subtotalOre: number;
+  /** Taken off the goods by a discount code. 0 without one. */
+  discountOre: number;
   shippingOre: number;
+  /** What the customer pays: goods − discount + shipping. */
   totalOre: number;
   vatOre: number;
 };
 
-/** Shared by the checkout page (preview) and order creation (authoritative). */
+/**
+ * Shared by the checkout page (preview) and order creation (authoritative).
+ *
+ * A discount comes off the goods only, never off shipping. The free-shipping
+ * threshold is measured on what the customer actually pays for the goods,
+ * i.e. AFTER the discount — a code must not push a basket over the threshold
+ * it no longer reaches.
+ */
 export function computeTotals(
   items: { unitPriceOre: number; quantity: number; vatRateBp: number }[],
   shippingPriceOre: number,
   settings: Pick<ShopSettings, "freeShippingThresholdOre" | "vatRegistered">,
+  discount: DiscountRule | null = null,
 ): Totals {
   const subtotalOre = items.reduce((s, i) => s + i.unitPriceOre * i.quantity, 0);
+  const discountOre = discountAmount(discount, subtotalOre);
+  const goodsOre = subtotalOre - discountOre;
   const free =
-    settings.freeShippingThresholdOre !== null &&
-    subtotalOre >= settings.freeShippingThresholdOre;
+    discount?.kind === "free_shipping" ||
+    (settings.freeShippingThresholdOre !== null &&
+      goodsOre >= settings.freeShippingThresholdOre);
   const shippingOre = free ? 0 : shippingPriceOre;
   let vatOre = 0;
   if (settings.vatRegistered) {
     for (const i of items)
       vatOre += vatFromGross(i.unitPriceOre * i.quantity, i.vatRateBp);
+    // The same split the payment provider's discount lines use.
+    for (const part of allocateDiscount(
+      items.map((i) => ({ lineTotalOre: i.unitPriceOre * i.quantity, vatRateBp: i.vatRateBp })),
+      discountOre,
+    ))
+      vatOre -= part.vatOre;
     // Shipping follows the goods' VAT rate; with a mixed basket the highest applies.
     const shipRate = items.reduce((m, i) => Math.max(m, i.vatRateBp), 0);
     vatOre += vatFromGross(shippingOre, shipRate);
   }
-  return { subtotalOre, shippingOre, totalOre: subtotalOre + shippingOre, vatOre };
+  return { subtotalOre, discountOre, shippingOre, totalOre: goodsOre + shippingOre, vatOre };
 }
 
 export async function createOrder(
@@ -248,7 +274,30 @@ export async function createOrder(
         weightGrams: variant.weightGrams,
       };
     });
-    const totals = computeTotals(itemValues, method.priceOre, settings);
+    // The code is checked here, under a row lock, whatever the checkout page
+    // showed — and a code that does not apply stops the order. The customer
+    // is never charged full price for something shown with a discount.
+    let discountCode: string | null = null;
+    let rule: DiscountRule | null = null;
+    if (input.discountCode?.trim()) {
+      const goodsOre = itemValues.reduce((s, i) => s + i.lineTotalOre, 0);
+      const check = await checkDiscount(tx, input.discountCode, {
+        subtotalOre: goodsOre,
+        email,
+        lock: true,
+        supersedes: input.supersedes ?? null,
+      });
+      if (!check.ok) throw new CheckoutFailed({ code: "discount", message: check.message });
+      discountCode = check.code;
+      rule = check.rule;
+    }
+    const totals = computeTotals(itemValues, method.priceOre, settings, rule);
+    if (totals.totalOre <= 0) {
+      throw new CheckoutFailed({
+        code: "discount",
+        message: "Koden kan inte användas på den här korgen — summan blir 0 kr.",
+      });
+    }
 
     const [order] = await tx
       .insert(orders)
@@ -267,6 +316,7 @@ export async function createOrder(
         shippingMethod: method.code,
         shippingLabel: method.label,
         ...totals,
+        discountCode,
         marketingOptIn: input.marketingOptIn,
         termsAcceptedAt: new Date(),
         customerNote: input.customerNote.trim() || null,

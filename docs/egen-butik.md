@@ -11,6 +11,44 @@ påverkar den levande butiken förrän dess.
 
 ---
 
+## 0. Läget 9 december 2026 — vad som är kvar
+
+**Klart**
+
+- Mollie-konto och bankkonto (verifierat enligt ägaren 2026-12-09).
+- Testsajt `test.ic3sweden.se` (gren `shop-test`) med egen butik påslagen,
+  simulerade fraktsedlar och en Neon-databas för förhandsvisningar.
+- `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` och `CRON_SECRET` satta i Vercel
+  för Preview och Production (2026-12-09).
+- Databasen migreras och produkten läggs in **automatiskt vid varje
+  driftsättning** som har `DATABASE_URL` (`scripts/vercel-build.sh`). Ingen
+  behöver köra `db:migrate` för hand längre. Lagret rörs aldrig.
+- Köpvillkor och integritetspolicy nämner nu Mitt konto, kakan `ic3_konto`
+  och rabattkoder (fortfarande utkast att godkänna, se 9).
+
+**Kvar — i den här ordningen**
+
+| # | Vad | Vem | Var |
+|---|---|---|---|
+| 1 | Kontrollera att Swish, Kort och Klarna står som *Aktiverad* | Ägaren | Mollie → Inställningar → Online betalningar |
+| 2 | Skapa Mollie-nycklar (test + live), kopiera dem direkt | Ägaren | Mollie → Utvecklare → API-nycklar |
+| 3 | `MOLLIE_API_KEY=test_…` för Preview | Ägaren | Vercel → ic3 → Settings → Environment Variables |
+| 4 | Eget Resend-konto för IC3 och domänen `ic3sweden.se` där | Ägaren | resend.com (inte Gustatus-kontot) |
+| 5 | Resends DNS-poster in i Loopia (se 3.4) | Ägaren | Loopia → ic3sweden.se → DNS-editor |
+| 6 | `RESEND_API_KEY` + `EMAIL_FROM` i Vercel | Ägaren | Vercel |
+| 7 | Org.nr, adress, telefon, momsfrågan | Ägaren | test.ic3sweden.se/admin → Inställningar |
+| 8 | Testköp hela vägen på testsajten | Ägaren | test.ic3sweden.se |
+| 9 | Läsa och godkänna villkor + integritetspolicy | Ägaren | /legal/villkor, /legal/integritet |
+| 10 | Koppla databasen till **Production** | Ägaren | Vercel → Storage → databasen → Connect Project → Production |
+| 11 | `read_orders` på Shopify-appen, sedan import | Ägaren | Shopify → Appar → IC3 Site Backend; admin → Inställningar |
+| 12 | Vercel Pro (butik som tar betalt) | Ägaren | Vercel → Settings → Billing |
+| 13 | Slå i gren till `main`, live-nyckel, slå om | Ägaren säger ja | Avsnitt 4, steg 5–7 |
+
+PostNord-API (3.3) är inget släppkrav: butiken går i manuellt läge tills
+PostNord godkänt.
+
+---
+
 ## 1. Vad som byts ut
 
 | Förut | Nu |
@@ -95,10 +133,15 @@ Ordnat så att det med längst väntetid kommer först.
 1. Skapa konto på mollie.com för **Ferdin Sweden AB**. Det ska göras av en
    firmatecknare: Mollie vill ha bolagsuppgifter, verklig huvudman, legitimation
    och ett bankkonto som verifieras med en liten betalning.
-2. Aktivera betalsätten **Swish, Kort och Klarna** under Organisation →
-   Betalmetoder. Kort och Klarna granskas (5–7 arbetsdagar vardera).
-3. Hämta API-nycklarna under Developers → API keys. Testnyckeln (`test_…`)
-   finns direkt — lägg in den först.
+2. Aktivera betalsätten **Swish, Kort och Klarna** under Inställningar →
+   Online betalningar. Begärda 2026-12-01; Mollie anger 1–2 dagars granskning
+   per betalsätt, men aktiverar dem först när registreringen (bankkontot)
+   är klar. I testläge räknas de som aktiva direkt.
+3. Skapa API-nycklar under Utvecklare → API-nycklar (Standard-API-nyckel,
+   profil ic3sweden.se). Det finns ingen nyckel förrän man skapar en.
+   Testnyckeln (`test_…`) gick att skapa 2026-12-01, innan bankkontot var
+   verifierat — lägg in den först. Kopiera nyckeln när den skapas; listan
+   över nycklar visar den inte.
 4. Registrera domänen `ic3sweden.se` på webbplatsprofilen i Mollie.
 
 Mollie kräver att sajten visar priser, villkor och kontaktuppgifter — se 3.5.
@@ -106,15 +149,19 @@ Mollie kräver att sajten visar priser, villkor och kontaktuppgifter — se 3.5.
 ### 3.2 Databas (10 minuter)
 
 Vercel → Project `ic3` → Storage → **Neon Postgres** → Create. Då läggs
-`DATABASE_URL` in automatiskt. Kör sedan en gång:
+`DATABASE_URL` in automatiskt. Gratisnivån räcker gott för butikens storlek.
 
-```
-npm run db:migrate
-npm run db:seed
-```
+Migreringar och produktraden sköts av driftsättningen själv
+(`scripts/vercel-build.sh`, körs av Vercel via `vercel-build`): finns
+`DATABASE_URL` körs `db:migrate` och `db:seed` före bygget. Båda går att
+köra om — redan körda migreringar hoppas över och ett befintligt lagersaldo
+skrivs aldrig över. Produkten skapas med 0 i lager; rätt saldo kommer från
+importen (4.3) eller sätts under Lager.
 
-mot produktionsdatabasen (med `DATABASE_URL` satt i terminalen). Gratisnivån
-räcker gott för butikens storlek.
+**Produktion:** databasen som finns idag är bara kopplad till Preview.
+Antingen kopplar ni samma databas även till Production (enklast — då följer
+testordrar med, rensa dem eller börja om), eller skapar en ny för Production.
+Välj en ny om ni vill hålla testordrar borta från bokföringen.
 
 ### 3.3 PostNord: API-nyckel (väntetid: okänd, PostNord godkänner)
 
@@ -151,6 +198,24 @@ Mejlen skickas via Resend. Två val som är era:
 - **Verifiera `ic3sweden.se`** i Resend: tre DNS-poster hos den som sköter
   domänen. Sätt sedan `RESEND_API_KEY` och
   `EMAIL_FROM="IC3SWEDEN <order@ic3sweden.se>"`.
+
+**Så läggs posterna in i Loopia.** Domänen ligger hos Loopia (namnservrar
+`ns1/ns2.loopia.se`). Resend visar exakta värden när domänen läggs till —
+DKIM-nyckeln är unik och måste kopieras därifrån. Med region EU ser det ut så
+här:
+
+| Loopia: underdomän | Typ | Värde |
+|---|---|---|
+| `send` | MX (prioritet 10) | `feedback-smtp.eu-west-1.amazonses.com` |
+| `send` | TXT | `v=spf1 include:amazonses.com ~all` |
+| `resend._domainkey` | TXT | den långa `p=…`-nyckeln från Resend |
+| `_dmarc` | TXT | `v=DMARC1; p=none;` (rekommenderas) |
+
+I Loopia Kundzon: ic3sweden.se → DNS-editor → *Lägg till underdomän* för
+varje namn ovan, sedan *Lägg till post*. Rör inte `@`, `www` eller `test` —
+de pekar på Vercel. Rör inte heller befintliga MX-poster på `@` om ni tar emot
+mejl på domänen. Tryck *Verify* i Resend; det brukar ta några minuter till en
+timme.
 
 Utan detta **skickas inga mejl** — de sparas i admin → Händelser och syns där,
 men kunden får ingenting. Det är därför det här steget är ett släppkrav.
@@ -196,8 +261,10 @@ Inget av detta är gjort. Varje steg är ert beslut.
    `own-shop`.
 2. **Testköp.** Lägg en order hela vägen: kassa → Mollies testsida →
    orderbekräftelse i inkorgen → fraktsedel → markera skickad → spårningsmejl.
-   Kontrollera särskilt att en testbetalning i SEK går igenom — Mollies
-   dokumentation är otydlig på den punkten.
+   Testbetalning i SEK är bekräftad lokalt 2026-12-01 (`npm run mollie:probe`
+   och ett testköp: misslyckad → nytt försök → betald → delåterbetalning),
+   trots att Mollies testsida säger att testläget bara stöder EUR. Det som
+   återstår att prova här är webhooken, som Mollie inte kan nå på localhost.
 3. **Importera från Shopify.** Admin → Inställningar → *Förhandsgranska*, sedan
    *Importera*. Tar med kunder (med samtycke exakt som det står — den som
    avregistrerat sig förblir avregistrerad), orderhistorik och lagersaldo.
@@ -237,6 +304,32 @@ Allt sker på **ic3sweden.se/admin**. Fungerar i mobilen.
 **Återbetala alltid från admin, inte i Mollies egen panel.** En återbetalning
 som görs direkt hos Mollie syns inte i admin, och då stämmer inte order och
 lager med verkligheten.
+
+### Rabattkoder
+
+Admin → **Rabattkoder**. En kod ger procent eller kronor på varorna, eller fri
+frakt. Rabatten dras aldrig från frakten. Möjliga villkor: minsta köp, start-
+och slutdatum, max antal användningar, en gång per kund.
+
+- En kod räknas som använd så fort en order med den finns, även en obetald.
+  Betalas ordern aldrig blir användningen ledig igen.
+- En kod kan stängas av men inte ändras. Gör en ny kod om villkoren ska vara
+  andra, så stämmer historiken.
+- Gäller koden inte längre när kunden trycker Betala stoppas köpet med ett
+  meddelande — kunden debiteras aldrig fullt pris utan att ha sett det.
+- Bokföringsexporten har kolumnerna *Rabatt inkl. moms* och *Rabattkod*.
+- Fria fraktgränsen (om ni sätter en) räknas på varuvärdet **efter** rabatt.
+
+### Mitt konto
+
+Kunden loggar in på `/konto` med en länk som mejlas till adressen — inget
+lösenord. Länken gäller i 15 minuter och fungerar en gång. Där ser kunden sina
+betalda ordrar, kan ändra namn och mobilnummer och gå med i eller lämna
+klubben. Kontot är samma kundrad som redan finns i admin → Kunder; inget
+skapas av att någon ber om en länk.
+
+Utan mejltjänst (avsnitt 3.4) går länken inte att skicka. Sidan säger då att
+inloggningen öppnar snart i stället för att lova ett mejl.
 
 ---
 
@@ -306,6 +399,9 @@ Gäller oavsett vilket system som är påslaget:
 - Etikettutskrift på 2×4-ark förutsätter att PostNord levererar det lilla
   etikettformatet via API:t. Gör de inte det skrivs etiketterna ut en per
   sida.
+- Rabattkoder och kundkonton (2026-12-01) är provade lokalt och mot Mollies
+  testläge, inte i drift. Det finns inga kampanjpriser eller automatiska
+  erbjudanden — bara koder som kunden skriver in.
 - Villkor och integritetspolicy är uppdaterade som **utkast**. De ska läsas
   och godkännas av er — ingen här intygar att de uppfyller lagen.
 - Enhetsekonomin är densamma som förut: frakten kostar 56,27 kr exkl. moms

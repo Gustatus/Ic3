@@ -15,7 +15,7 @@ export async function OwnPrivacy() {
     <>
       <span className="chip">Legal</span>
       <h1>IC3 — Integritetspolicy</h1>
-      <p>Senast uppdaterad: 2026-11-28</p>
+      <p>Senast uppdaterad: 2026-12-09</p>
       <p>
         Här står vilka personuppgifter vi hanterar, varför, hur länge och vilka
         som får ta del av dem. Personuppgiftsansvarig är {company.legalName}
@@ -28,6 +28,16 @@ export async function OwnPrivacy() {
         <li>
           <strong>När du handlar:</strong> namn, leveransadress, e-postadress,
           mobilnummer, vad du köpt, belopp, betalsätt och orderns status.
+        </li>
+        <li>
+          <strong>När du loggar in på Mitt konto:</strong> din e-postadress,
+          när du bad om en inloggningslänk och när du senast var inloggad. Vi
+          har inget lösenord att spara — du loggar in med en länk som mejlas
+          till dig.
+        </li>
+        <li>
+          <strong>När du använder en rabattkod:</strong> vilken kod du använde
+          och hur mycket den drog av, kopplat till ordern.
         </li>
         <li>
           <strong>När du går med i IC3 Klubb eller nyhetsbrevet:</strong> din
@@ -97,6 +107,10 @@ export async function OwnPrivacy() {
       <ul>
         <li>Order- och betalningsuppgifter: sju år, enligt bokföringslagen.</li>
         <li>E-postadress för utskick: tills du avregistrerar dig.</li>
+        <li>
+          Inloggning på Mitt konto: en inloggningslänk gäller i 15 minuter och
+          en inloggning i 30 dagar. Därefter raderas de automatiskt.
+        </li>
         <li>Meddelanden till oss: så länge ärendet kräver och en rimlig tid därefter.</li>
         <li>Omdömen: så länge de visas på sajten, eller tills du ber oss ta bort dem.</li>
       </ul>
@@ -114,7 +128,17 @@ export async function OwnPrivacy() {
         Integritetsskyddsmyndigheten (IMY), imy.se.
       </p>
 
-      <h2>6. Säkerhet</h2>
+      <h2>6. Cookies</h2>
+      <p>
+        Loggar du in på Mitt konto sparas en cookie som heter{" "}
+        <code>ic3_konto</code>. Den behövs för att du ska förbli inloggad,
+        innehåller inga personuppgifter i klartext och försvinner när du loggar
+        ut eller efter 30 dagar. Det du skriver i kassan sparas bara i
+        webbläsarens flik tills du stänger den. Besöksstatistik används bara om
+        du godkänt det.
+      </p>
+
+      <h2>7. Säkerhet</h2>
       <p>
         All trafik till och från sajten är krypterad (https), och bara de som
         sköter butiken har åtkomst till order- och kunduppgifterna.

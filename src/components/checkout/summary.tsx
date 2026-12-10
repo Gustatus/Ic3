@@ -154,6 +154,14 @@ export function Summary({
                 <dt className="text-ice-50/60">Delsumma</dt>
                 <dd className="font-mono text-ice-50">{formatOre(quote.totals.subtotalOre)}</dd>
               </div>
+              {quote.totals.discountOre > 0 ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-ice-50/60">
+                    Rabatt{quote.discount?.applied ? ` (${quote.discount.code})` : ""}
+                  </dt>
+                  <dd className="font-mono text-ice">−{formatOre(quote.totals.discountOre)}</dd>
+                </div>
+              ) : null}
               <div className="flex justify-between gap-4">
                 <dt className="text-ice-50/60">Frakt</dt>
                 <dd className="font-mono text-ice-50">

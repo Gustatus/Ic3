@@ -78,6 +78,13 @@ export function Footer() {
               </li>
               {isOwnBackend ? (
                 <li>
+                  <Link href="/konto" className={linkClasses}>
+                    Mitt konto
+                  </Link>
+                </li>
+              ) : null}
+              {isOwnBackend ? (
+                <li>
                   <Link href="/spara-order" className={linkClasses}>
                     Spåra order
                   </Link>

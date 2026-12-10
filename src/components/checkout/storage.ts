@@ -23,6 +23,8 @@ export type StoredForm = {
   confirmNoHouseNumber: boolean;
   shippingMethod: string | null;
   paymentMethod: string | null;
+  /** The code the customer applied. Missing in forms stored before codes existed. */
+  discountCode?: string | null;
 };
 
 /**
