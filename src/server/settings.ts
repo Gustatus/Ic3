@@ -60,6 +60,28 @@ export type ShopSettings = {
   reviewRequestDelayDays: number;
   /** Added on top of the items' weight when booking a parcel. */
   packagingWeightGrams: number;
+  /** Costs behind the Ekonomi page (TB and EBITDA). Never shown to customers. */
+  economics: EconomicsSettings;
+};
+
+/** A payment fee: a share of the amount plus a fixed part per payment. */
+export type PaymentFee = { percentBp: number; fixedOre: number };
+
+export type EconomicsSettings = {
+  /** Purchase price per item excl. VAT, freight and customs included, by SKU. */
+  unitCostOre: Record<string, number>;
+  /** What one parcel costs us to send, excl. VAT. */
+  shippingCostOre: number;
+  /** Box, bag and the like per order, excl. VAT. */
+  packagingCostOre: number;
+  /** Fees on payments taken in the own shop (Mollie) and on imported Shopify orders. */
+  fees: { web: PaymentFee; import: PaymentFee };
+  /** Fixed costs per month excl. VAT (subscriptions, hosting…). */
+  fixedCostOrePerMonth: number;
+  /** Months that differ from the standard, keyed "2026-12". */
+  fixedCostOreByMonth: Record<string, number>;
+  /** Order numbers left out of the figures, e.g. test orders. */
+  excludedOrderNumbers: number[];
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
@@ -99,6 +121,21 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   reservationMinutes: 45,
   reviewRequestDelayDays: 5,
   packagingWeightGrams: 0,
+  economics: {
+    unitCostOre: {},
+    // PostNord Home Small, open price per parcel (Portal, 2026-12). Change when an agreement is in place.
+    shippingCostOre: 3590,
+    packagingCostOre: 0,
+    fees: {
+      // Mollie, EEA consumer cards: 1,80 % + €0,25 (≈ 2,90 kr). Swish and Klarna differ.
+      web: { percentBp: 180, fixedOre: 290 },
+      // Shopify Basic, online: 1,6 % + 1,85 kr.
+      import: { percentBp: 160, fixedOre: 185 },
+    },
+    fixedCostOrePerMonth: 0,
+    fixedCostOreByMonth: {},
+    excludedOrderNumbers: [],
+  },
 };
 
 const KEY = "shop";
@@ -112,6 +149,14 @@ function merge(saved: Partial<ShopSettings> | null): ShopSettings {
     ...saved,
     company: { ...DEFAULT_SETTINGS.company, ...(saved.company ?? {}) },
     sender: { ...DEFAULT_SETTINGS.sender, ...(saved.sender ?? {}) },
+    economics: {
+      ...DEFAULT_SETTINGS.economics,
+      ...(saved.economics ?? {}),
+      fees: {
+        web: { ...DEFAULT_SETTINGS.economics.fees.web, ...(saved.economics?.fees?.web ?? {}) },
+        import: { ...DEFAULT_SETTINGS.economics.fees.import, ...(saved.economics?.fees?.import ?? {}) },
+      },
+    },
     shippingMethods:
       Array.isArray(saved.shippingMethods) && saved.shippingMethods.length
         ? saved.shippingMethods
