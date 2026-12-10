@@ -35,6 +35,8 @@ import {
   stockMovements,
   variants,
 } from "../db/schema";
+import { vatFromGross } from "../money";
+import { getSettings } from "../settings";
 import { normalizeEmail } from "../shipping/address";
 import { trackingUrlFor } from "../shipping/types";
 import { randomToken } from "../tokens";
@@ -259,6 +261,7 @@ export async function importFromShopify(
   opts: { dryRun: boolean },
   db: Db = getDb(),
 ): Promise<ImportReport> {
+  const { vatRegistered } = await getSettings(db);
   const report: ImportReport = {
     dryRun: opts.dryRun,
     customers: { created: 0, updated: 0, skipped: 0 },
@@ -417,7 +420,11 @@ export async function importFromShopify(
             subtotalOre: ore(o.subtotalPriceSet?.shopMoney.amount),
             shippingOre: ore(o.totalShippingPriceSet?.shopMoney.amount),
             totalOre: ore(o.totalPriceSet?.shopMoney.amount),
-            vatOre: ore(o.totalTaxSet?.shopMoney.amount),
+            vatOre: importedVat(
+              ore(o.totalTaxSet?.shopMoney.amount),
+              ore(o.totalPriceSet?.shopMoney.amount),
+              vatRegistered,
+            ),
             refundedOre: ore(o.totalRefundedSet?.shopMoney.amount),
             paymentProvider: "shopify",
             source: "import",
@@ -505,4 +512,16 @@ export async function importFromShopify(
   }
 
   return report;
+}
+
+/**
+ * VAT on an imported order. Shopify only records VAT when its tax collection
+ * is switched on, and IC3's never was, so the history says 0 kr. A
+ * VAT-registered company still sold at prices including 25 % VAT, so that
+ * share of what the customer paid is booked as VAT. The amount paid is
+ * unchanged.
+ */
+export function importedVat(shopifyVatOre: number, totalOre: number, vatRegistered: boolean): number {
+  if (shopifyVatOre > 0) return shopifyVatOre;
+  return vatRegistered ? vatFromGross(totalOre, 2500) : 0;
 }
