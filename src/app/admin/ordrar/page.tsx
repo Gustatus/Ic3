@@ -108,11 +108,12 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
           </thead>
           <tbody>
             {rows.map(({ order, tracking, itemCount }) => (
-              <tr key={order.id} className="transition hover:bg-white/[0.03]">
+              // Hela raden öppnar ordern: länken på numret sträcks över raden.
+              <tr key={order.id} className="relative cursor-pointer transition hover:bg-white/[0.03]">
                 <Td>
                   <Link
                     href={`/admin/ordrar/${order.id}`}
-                    className="font-semibold text-ice hover:underline"
+                    className="font-semibold text-ice after:absolute after:inset-0 hover:underline"
                   >
                     #{order.number}
                   </Link>
