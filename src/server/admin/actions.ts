@@ -1079,3 +1079,97 @@ export async function setDiscountActiveAction(_: ActionState, fd: FormData): Pro
     };
   });
 }
+
+/* ---- Ekonomi ---- */
+
+/** "1,6" eller "1.6" (procent) → baspunkter, 160. */
+function parsePercentBp(raw: string): number | null {
+  const cleaned = raw.replace(/\s|%/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
+  const bp = Math.round(Number(cleaned) * 100);
+  return bp <= 2000 ? bp : null;
+}
+
+export async function saveEconomicsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const current = await getSettings();
+    const skus = await getDb().select({ sku: variants.sku }).from(variants);
+
+    const unitCostOre: Record<string, number> = { ...current.economics.unitCostOre };
+    for (const { sku } of skus) {
+      const raw = str(fd, `cost_${sku}`);
+      if (!raw) {
+        delete unitCostOre[sku];
+        continue;
+      }
+      const ore = parseKronor(raw);
+      if (ore === null || ore < 0) return { ok: false, error: `Inköpspriset för ${sku} är inte ett giltigt belopp.` };
+      unitCostOre[sku] = ore;
+    }
+
+    const money = (key: string, label: string): number | { error: string } => {
+      const raw = str(fd, key);
+      if (!raw) return 0;
+      const ore = parseKronor(raw);
+      return ore === null || ore < 0 ? { error: `${label} är inte ett giltigt belopp.` } : ore;
+    };
+    const pct = (key: string, label: string): number | { error: string } => {
+      const bp = parsePercentBp(str(fd, key) || "0");
+      return bp === null ? { error: `${label} ska vara en procentsats, t.ex. 1,8.` } : bp;
+    };
+
+    const fields = {
+      shippingCostOre: money("shippingCost", "Fraktkostnaden"),
+      packagingCostOre: money("packagingCost", "Emballagekostnaden"),
+      fixedCostOrePerMonth: money("fixedPerMonth", "Fasta kostnader per månad"),
+      webPct: pct("fee_web_pct", "Avgiften för egna butiken"),
+      webFixed: money("fee_web_fixed", "Den fasta avgiften för egna butiken"),
+      importPct: pct("fee_import_pct", "Avgiften för Shopify-ordrar"),
+      importFixed: money("fee_import_fixed", "Den fasta avgiften för Shopify-ordrar"),
+    };
+    for (const v of Object.values(fields)) {
+      if (typeof v === "object") return { ok: false, error: v.error };
+    }
+    const n = fields as Record<keyof typeof fields, number>;
+
+    // "2026-12 = 450" per rad.
+    const fixedCostOreByMonth: Record<string, number> = {};
+    for (const line of str(fd, "fixedByMonth").split(/\r?\n/)) {
+      const t = line.trim();
+      if (!t) continue;
+      const m = /^(\d{4}-\d{2})\s*[=:]\s*(.+)$/.exec(t);
+      const ore = m ? parseKronor(m[2]) : null;
+      if (!m || ore === null || ore < 0) {
+        return { ok: false, error: `Raden "${t}" ska se ut som 2026-12 = 450.` };
+      }
+      fixedCostOreByMonth[m[1]] = ore;
+    }
+
+    const excludedOrderNumbers: number[] = [];
+    for (const part of str(fd, "excluded").split(/[\s,;]+/)) {
+      if (!part) continue;
+      const num = Number(part.replace(/^#/, ""));
+      if (!Number.isInteger(num) || num <= 0) {
+        return { ok: false, error: `"${part}" är inget ordernummer.` };
+      }
+      excludedOrderNumbers.push(num);
+    }
+
+    const economics = {
+      unitCostOre,
+      shippingCostOre: n.shippingCostOre,
+      packagingCostOre: n.packagingCostOre,
+      fees: {
+        web: { percentBp: n.webPct, fixedOre: n.webFixed },
+        import: { percentBp: n.importPct, fixedOre: n.importFixed },
+      },
+      fixedCostOrePerMonth: n.fixedCostOrePerMonth,
+      fixedCostOreByMonth,
+      excludedOrderNumbers: [...new Set(excludedOrderNumbers)].sort((a, b) => a - b),
+    };
+    await saveSettings({ economics });
+    await log("settings.economics", "settings", "shop", economics);
+    refresh();
+    return { ok: true, message: "Kostnaderna är sparade. Siffrorna ovan är uppdaterade." };
+  });
+}

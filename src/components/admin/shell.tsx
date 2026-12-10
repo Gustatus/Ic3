@@ -30,6 +30,7 @@ function groups(counts: ShellCounts): { title: string; items: Item[] }[] {
         { href: "/admin/packa", label: "Packa & skicka", count: counts?.pack },
         { href: "/admin/ordrar", label: "Ordrar" },
         { href: "/admin/lager", label: "Lager" },
+        { href: "/admin/ekonomi", label: "Ekonomi" },
       ],
     },
     {
