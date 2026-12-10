@@ -80,3 +80,13 @@ describe("economics", () => {
     expect(r.total.ebitdaOre).toBe(-50_000);
   });
 });
+
+describe("imported VAT", () => {
+  it("books 25 % of what was paid when Shopify recorded none", async () => {
+    const { importedVat } = await import("@/server/import/shopify");
+    expect(importedVat(0, 34_800, true)).toBe(6_960);
+    expect(importedVat(0, 44_800, true)).toBe(8_960);
+    expect(importedVat(5_000, 34_800, true)).toBe(5_000);
+    expect(importedVat(0, 34_800, false)).toBe(0);
+  });
+});
