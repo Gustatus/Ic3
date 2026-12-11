@@ -100,6 +100,11 @@ export function Turntable({ images, name }: TurntableProps) {
     show(indexRef.current + (event.key === "ArrowRight" ? 1 : -1));
   };
 
+  const step = (dir: 1 | -1) => {
+    setAutoPlay(false);
+    show(indexRef.current + dir);
+  };
+
   if (!count) return null;
 
   return (
@@ -108,7 +113,7 @@ export function Turntable({ images, name }: TurntableProps) {
         ref={containerRef}
         role="group"
         aria-roledescription="bildvisare"
-        aria-label={`${name}: dra i sidled eller använd piltangenterna för att byta vinkel`}
+        aria-label={`${name}: dra i sidled, använd pilarna eller piltangenterna för att byta vinkel`}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -139,15 +144,41 @@ export function Turntable({ images, name }: TurntableProps) {
             )}
           />
         ))}
+        {count > 1 &&
+          ([-1, 1] as const).map((dir) => (
+            <button
+              key={dir}
+              type="button"
+              aria-label={dir < 0 ? "Föregående vinkel" : "Nästa vinkel"}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => step(dir)}
+              className={cx(
+                "group absolute top-1/2 z-10 flex h-14 w-14 -translate-y-1/2 items-center justify-center",
+                dir < 0 ? "left-1 sm:left-2" : "right-1 sm:right-2",
+              )}
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-ink/30 text-white shadow-[0_4px_18px_rgba(0,0,0,0.18)] backdrop-blur-md transition duration-200 group-hover:bg-ink/55 group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-ice">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d={dir < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </button>
+          ))}
         <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
           <span className="rounded-full border border-white/10 bg-ink/70 px-4 py-1.5 font-display text-[0.65rem] uppercase tracking-[0.3em] text-ice-50/85 backdrop-blur">
-            Dra för att vrida · {index + 1}/{count}
+            {index + 1}/{count}
           </span>
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+        <div className="-ml-1.5 flex items-center">
           {images.map((_, i) => (
             <button
               key={i}
@@ -158,18 +189,22 @@ export function Turntable({ images, name }: TurntableProps) {
                 setAutoPlay(false);
                 show(i);
               }}
-              className={cx(
-                "h-1.5 w-6 rounded-full transition",
-                i === index ? "bg-ice" : "bg-white/10 hover:bg-white/30",
-              )}
-            />
+              className="group px-1.5 py-3"
+            >
+              <span
+                className={cx(
+                  "block h-1.5 w-7 rounded-full transition",
+                  i === index ? "bg-ice" : "bg-white/15 group-hover:bg-white/35",
+                )}
+              />
+            </button>
           ))}
         </div>
         {count > 1 && (
           <button
             type="button"
             onClick={() => setAutoPlay((v) => !v)}
-            className="text-xs uppercase tracking-[0.25em] text-ice-50/60 hover:text-ice"
+            className="whitespace-nowrap text-xs uppercase tracking-[0.25em] text-ice-50/60 hover:text-ice"
           >
             {autoPlay ? "Pausa visning" : "Spela visning"}
           </button>
