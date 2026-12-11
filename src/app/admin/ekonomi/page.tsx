@@ -39,9 +39,11 @@ const monthLabel = (key: string) => (key.length === 7 ? `${MONTHS[Number(key.sli
 
 /** Belopp i hela kronor, minus i rött. */
 function Money({ ore, strong }: { ore: number; strong?: boolean }) {
+  // "|| 0" turns -0 into 0, so an empty month shows "0 kr" and not "-0 kr".
+  const kronor = Math.round(ore / 100) * 100 || 0;
   return (
     <span className={cls(ore < 0 && "text-ember", strong && "font-semibold")}>
-      {formatOre(Math.round(ore / 100) * 100)}
+      {formatOre(kronor)}
     </span>
   );
 }
