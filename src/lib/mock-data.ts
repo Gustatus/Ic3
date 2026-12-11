@@ -13,6 +13,15 @@ const dropImages = [
   "/images/limited-drop/KepsD.jpeg",
 ];
 
+// The cap worn, cut out on white (1600×1600). Gallery only — the angle viewer
+// keeps the studio packshots, since it plays its images as rotation frames.
+const wornImages = [
+  { src: "/images/ic3-modell/produkt-01.jpg", alt: "IC3 Face-Off Cap på huvudet, framifrån" },
+  { src: "/images/ic3-modell/produkt-02.jpg", alt: "IC3 Face-Off Cap på huvudet, snett från sidan" },
+  { src: "/images/ic3-modell/produkt-03.jpg", alt: "IC3 Face-Off Cap på huvudet, från sidan med IC3-broderiet" },
+  { src: "/images/ic3-modell/produkt-04.jpg", alt: "IC3 Face-Off Cap på huvudet, bakifrån med de tre ränderna" },
+];
+
 const makeImage = (url: string, alt: string, w = 1200, h = 1200) => ({
   url,
   altText: alt,
@@ -36,12 +45,19 @@ export const mockProducts: Product[] = [
       maxVariantPrice: sek("299.00"),
     },
     featuredImage: makeImage(dropImages[0], "IC3 Face-Off Cap front"),
-    images: dropImages.map((src, i) =>
-      makeImage(src, `IC3 Face-Off Cap angle ${i + 1}`),
-    ),
-    turntableImages: dropImages.map((src, i) =>
-      makeImage(src, `IC3 Face-Off Cap rotation ${i + 1}`),
-    ),
+    images: [
+      ...dropImages.map((src, i) => makeImage(src, `IC3 Face-Off Cap angle ${i + 1}`)),
+      ...wornImages.map((w) => makeImage(w.src, w.alt, 1600, 1600)),
+    ],
+    // Angle viewer: the packshots in turning order, without the two smaller
+    // duplicates (KepsD, KepsD2) and the second stripe close-up (KepsD5).
+    turntableImages: [
+      makeImage("/images/limited-drop/KepsD3.jpeg", "IC3 Face-Off Cap framifrån"),
+      makeImage("/images/limited-drop/KepsD1.jpeg", "IC3 Face-Off Cap snett från sidan"),
+      makeImage("/images/limited-drop/KepsD7.jpeg", "IC3 Face-Off Cap, IC3-broderiet på sidan"),
+      makeImage("/images/limited-drop/KepsD4.jpeg", "IC3 Face-Off Cap bakifrån, de tre ränderna"),
+      makeImage("/images/limited-drop/KepsD6.jpeg", "IC3 Face-Off Cap, närbild på frontbroderiet"),
+    ],
     options: [{ name: "Size", values: ["One size"] }],
     variants: [
       {

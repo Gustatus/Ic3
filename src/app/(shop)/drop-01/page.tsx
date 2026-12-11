@@ -131,6 +131,39 @@ export default async function Drop01Page() {
 
       <section className="section">
         <div className="container-x px-6 md:px-10">
+          <RevealSection>
+            <h2 className="display-heading text-4xl text-ice-50 md:text-5xl">
+              På huvudet
+            </h2>
+            <p className="mt-3 text-sm text-ice-50/60">Stockholm, vid vattnet.</p>
+          </RevealSection>
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            {[
+              { src: "/images/ic3-modell/miljo-01.jpg", alt: "Face-Off Cap framifrån, Stockholm i bakgrunden" },
+              { src: "/images/ic3-modell/miljo-02.jpg", alt: "Face-Off Cap med broderad frontlogga" },
+              { src: "/images/ic3-modell/miljo-03.jpg", alt: "Face-Off Cap bakåtvänd, IC3-broderi på sidan" },
+              { src: "/images/ic3-modell/miljo-04.jpg", alt: "Face-Off Cap från sidan" },
+            ].map((img, i) => (
+              <RevealSection
+                key={img.src}
+                delay={i * 0.05}
+                className="relative aspect-[3/2] overflow-hidden"
+              >
+                <Image
+                  src={img.src}
+                  alt={img.alt}
+                  fill
+                  sizes="(min-width: 768px) 50vw, 100vw"
+                  className="object-cover"
+                />
+              </RevealSection>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="container-x px-6 md:px-10">
           <RevealSection className="mx-auto max-w-3xl rounded border border-white/10 bg-white/5 p-10 text-center">
             <h2 className="display-heading text-4xl text-ice-50 md:text-5xl">
               {inStock ? "I lager nu" : "Slutsåld just nu"}

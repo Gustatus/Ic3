@@ -49,6 +49,8 @@ export type PostnordConfig = {
   customerNumber: string;
   /** Issued by PostNord for production use; optional in the sandbox. */
   applicationId: number | null;
+  /** Name PostNord registered with the applicationId; defaults to "IC3SWEDEN". */
+  applicationName: string;
   baseUrl: string;
   labelType: "standard" | "small";
   paperSize: "A4" | "A5" | "A6" | "LABEL";
@@ -68,6 +70,7 @@ export function postnordConfig(): PostnordConfig | null {
     apiKey,
     customerNumber,
     applicationId: Number.isInteger(appId) && appId > 0 ? appId : null,
+    applicationName: process.env.POSTNORD_APPLICATION_NAME?.trim() || "IC3SWEDEN",
     baseUrl: process.env.POSTNORD_API_BASE ?? (production ? PRODUCTION : SANDBOX),
     labelType,
     paperSize:
@@ -89,7 +92,8 @@ const digits = (s: string) => s.replace(/\D/g, "");
 /** Builds the booking message. Pure — unit-tested against PostNord's example. */
 export function buildBooking(
   input: BookInput,
-  cfg: Pick<PostnordConfig, "customerNumber" | "applicationId">,
+  cfg: Pick<PostnordConfig, "customerNumber" | "applicationId"> &
+    Partial<Pick<PostnordConfig, "applicationName">>,
   now: Date = new Date(),
 ): Record<string, unknown> {
   const service = POSTNORD_SERVICES[input.service];
@@ -112,7 +116,7 @@ export function buildBooking(
     messageId: `IC3-${input.orderNumber}-${input.attempt}`.slice(0, 14),
     application: {
       ...(cfg.applicationId ? { applicationId: cfg.applicationId } : {}),
-      name: "IC3SWEDEN",
+      name: cfg.applicationName ?? "IC3SWEDEN",
       version: "1.0",
     },
     updateIndicator: "Original",

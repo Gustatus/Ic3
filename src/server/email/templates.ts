@@ -52,10 +52,11 @@ function orderUrl(ctx: Ctx, order: Order): string {
   return `${ctx.siteUrl}/order/${order.publicToken}`;
 }
 
+// Header photos: the cap worn, colour-checked against the real product.
 const IMG = {
-  orderHero: "/images/email/order-hero.jpg",
-  shippedHero: "/images/email/shipped-hero.jpg",
-  clubHero: "/images/email/club-hero.jpg",
+  orderHero: "/images/ic3-modell/mejl-hero-order.jpg",
+  shippedHero: "/images/ic3-modell/mejl-hero-skickad.jpg",
+  clubHero: "/images/ic3-modell/mejl-hero-klubb.jpg",
   capThumb: "/images/email/cap-thumb.jpg",
 };
 
@@ -440,7 +441,7 @@ export function clubWelcome(ctx: Ctx, unsubscribeUrl: string): Rendered {
         p(esc("Ingen avgift och inget lösenord. Allt kommer hit till inkorgen.")) +
         `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;">${benefit("01", "24 timmar före.", "Köplänken till varje drop innan den blir publik.")}${benefit("02", "Restock-varning.", "Mejl samma dag en slutsåld modell är tillbaka.")}${benefit("03", "Insyn bakom droppen.", "Skisser, prover och datum före alla andra.")}</table>` +
         button("Se vad som finns nu", `${ctx.siteUrl}/shop`),
-      { image: { src: img(ctx, IMG.clubHero), alt: "IC3 Face-Off Cap på isen" } },
+      { image: { src: img(ctx, IMG.clubHero), alt: "IC3 Face-Off Cap" } },
     ),
   ];
   return {

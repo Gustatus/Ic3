@@ -136,7 +136,7 @@ export function ProductView({ product }: Props) {
             active={view === "turntable"}
             onClick={() => setView("turntable")}
           >
-            360° viewer
+            Vinklar
           </ToggleButton>
           <ToggleButton
             active={view === "gallery"}
