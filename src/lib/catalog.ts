@@ -38,7 +38,8 @@ export async function getProducts(): Promise<Product[]> {
   if (!isOwnBackend) return shopify.getProducts();
   try {
     const { dbGetProducts } = await import("@/server/catalog");
-    const products = await dbGetProducts();
+    const { withDbRetry } = await import("@/server/db/retry");
+    const products = await withDbRetry(dbGetProducts, { label: "catalog" });
     if (products.length) return products;
     console.warn("[catalog] Databasen har inga aktiva produkter — visar platshållare.");
   } catch (err) {
