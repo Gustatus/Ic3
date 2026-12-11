@@ -176,6 +176,22 @@ Booking API. Den som har PostNord-inloggningen gör detta:
 3. PostNord skriver att etiketter för brevtjänster ska godkännas av dem innan
    skarp drift. Räkna med att de vill se en testetikett.
 
+**Läget 2026-12-11.** PostNord (Christopher Hedqvist, Kundintegration)
+svarade: kundnumret 93696097 betyder att Ferdin Sweden AB redan är
+avtalskund. Gången är: registrera er i testmiljön atdeveloper.postnord.com →
+lägg nyckeln som `POSTNORD_API_KEY` för Preview i Vercel → ta bort
+`SHIPPING_MODE=simulated` på grenen `shop-test` → lägg en testorder på
+test.ic3sweden.se → mejla kollinumret till kundintegration.se@postnord.com →
+de verifierar och skickar ett `applicationId` för produktion. Då:
+skarp nyckel från developer.postnord.com, `POSTNORD_APPLICATION_ID` och
+`POSTNORD_ENV=production` i Production. `POSTNORD_CUSTOMER_NUMBER` och
+`POSTNORD_LABEL_TYPE=small` (Preview) är redan satta.
+
+Obs: butiken bokar som standard *Home Small Prio* (86) med 700 g, men
+fraktsedlarna som bokats för hand hittills är *Home Small Ekonomi*, max
+250 g. Bestäm vilken som gäller innan första API-bokningen — tjänsten väljs
+i `src/server/settings.ts` och vikten på varianten i admin.
+
 **Tills dess fungerar butiken i manuellt läge**, precis som idag fast med
 bättre stöd: ordern dyker upp under *Packa & skicka*, ni bokar fraktsedeln i
 PostNord Portal som vanligt, klistrar in spårningsnumret på ordern — och
