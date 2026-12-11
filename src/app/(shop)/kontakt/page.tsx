@@ -30,7 +30,7 @@ const faqItems = [
   },
   {
     q: "Jag vill samarbeta / göra content — vart vänder jag mig?",
-    a: "Mejla ic3.kontakt@outlook.com med rubriken 'Samarbete'. Berätta kort om dig och din plattform så återkommer vi.",
+    a: "Mejla ic3.kontakt@gmail.com med rubriken 'Samarbete'. Berätta kort om dig och din plattform så återkommer vi.",
   },
 ];
 

@@ -20,6 +20,8 @@ export type StoredForm = {
   city: string;
   customerNote: string;
   marketingOptIn: boolean;
+  /** "Skapa konto" (default) or guest. Missing in forms stored before accounts. */
+  createAccount?: boolean;
   confirmNoHouseNumber: boolean;
   shippingMethod: string | null;
   paymentMethod: string | null;

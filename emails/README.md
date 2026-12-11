@@ -30,7 +30,7 @@ Två saker att kontrollera samtidigt:
 
 - **Avsändarnamn och svarsadress:** Inställningar → Aviseringar →
   *Avsändare*. Namnet ska vara `IC3SWEDEN`, svarsadressen
-  `ic3.kontakt@outlook.com`. Alla mallar uppmanar kunden att svara på mejlet —
+  `ic3.kontakt@gmail.com`. Alla mallar uppmanar kunden att svara på mejlet —
   då måste svaret komma fram.
 - **Övergiven kassa måste vara påslaget** separat: Inställningar → **Kassa** →
   *Övergivna kassor* → skicka automatiskt efter **1 timme**. Utan det skickas

@@ -22,6 +22,7 @@ import {
 } from "../db/schema";
 import { sendEmail } from "../email/send";
 import {
+  accountWelcome,
   adminAlert,
   adminNewOrder,
   campaignMail,
@@ -34,6 +35,7 @@ import {
   reviewRequest,
   type Ctx,
 } from "../email/templates";
+import { createLoginUrl, WELCOME_LINK_MINUTES } from "../accounts";
 import { getSettings } from "../settings";
 import { bookShipmentForOrder } from "../shipping/book";
 import { randomToken } from "../tokens";
@@ -214,6 +216,27 @@ const handlers: Record<JobType, Handler> = {
         template: "refund",
         orderId: order.id,
         dedupeKey: `refund:${refund.id}`,
+      },
+      db,
+    );
+  },
+
+  "email.account_welcome": async (job, db) => {
+    const { order } = await loadOrder(db, job.orderId);
+    const customerId = String(job.payload.customerId ?? order.customerId ?? "");
+    const customer = await db.query.customers.findFirst({ where: eq(customers.id, customerId) });
+    if (!customer) throw new PermanentJobError("Kunden finns inte.");
+    const c = await ctx(db);
+    const url = await createLoginUrl(customer.id, WELCOME_LINK_MINUTES, db);
+    const mail = accountWelcome(c, order, url, WELCOME_LINK_MINUTES);
+    await sendEmail(
+      {
+        to: customer.email,
+        ...mail,
+        template: "account_welcome",
+        customerId: customer.id,
+        orderId: order.id,
+        dedupeKey: `account-welcome:${order.id}`,
       },
       db,
     );

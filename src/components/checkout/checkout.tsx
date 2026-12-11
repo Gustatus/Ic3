@@ -33,6 +33,19 @@ type Props = {
   contactEmail: string;
   /** "dev" = the local payment simulator; no real money moves. */
   provider: "mollie" | "dev" | "none";
+  /** The logged-in customer (Mitt konto), used to fill in the form. */
+  account?: CheckoutAccount | null;
+};
+
+export type CheckoutAccount = {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  address1: string;
+  address2: string;
+  postalCode: string;
+  city: string;
 };
 
 type TextField =
@@ -58,6 +71,7 @@ const EMPTY: StoredForm = {
   city: "",
   customerNote: "",
   marketingOptIn: false,
+  createAccount: true,
   confirmNoHouseNumber: false,
   shippingMethod: null,
   paymentMethod: null,
@@ -94,7 +108,7 @@ function addressOf(form: StoredForm) {
   };
 }
 
-export function Checkout({ cancelled, contactEmail, provider }: Props) {
+export function Checkout({ cancelled, contactEmail, provider, account = null }: Props) {
   const { lines, hydrated, updateQuantity, removeLine } = useCart();
 
   const [form, setForm] = useState<StoredForm>(EMPTY);
@@ -125,8 +139,13 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
     if (stored) {
       setForm({ ...EMPTY, ...stored });
       if (stored.confirmNoHouseNumber) setAskNoNumber(true);
+    } else if (account) {
+      // Logged in: start from the account's details and last delivery address.
+      setForm({ ...EMPTY, ...account, createAccount: false });
     }
     setFormLoaded(true);
+    // Runs once on load; `account` comes from the server and does not change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -315,6 +334,7 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
       city: form.city,
       shippingMethod: quote.shippingMethod ?? "",
       marketingOptIn: form.marketingOptIn,
+      createAccount: !account && form.createAccount !== false,
       confirmNoHouseNumber: form.confirmNoHouseNumber,
       customerNote: form.customerNote,
       // Part of the signature: a changed code must make a new order, never
@@ -535,6 +555,49 @@ export function Checkout({ cancelled, contactEmail, provider }: Props) {
 
         <form onSubmit={onSubmit} noValidate className="grid gap-8" aria-label="Kassa">
           <Section step="01" title="Kontakt">
+            {account ? (
+              <p className="text-sm text-ice-50/70">
+                Inloggad som <span className="text-ice-50">{account.email}</span>. Ordern
+                sparas på ditt konto.
+              </p>
+            ) : (
+              <fieldset className="grid gap-2">
+                <legend className="sr-only">Konto eller gäst</legend>
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-white/5 p-1">
+                  {[
+                    { value: true, label: "Skapa konto", note: "Se ordrar och spårning" },
+                    { value: false, label: "Handla som gäst", note: "Inget konto" },
+                  ].map((o) => {
+                    const active = (form.createAccount !== false) === o.value;
+                    return (
+                      <button
+                        key={o.label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => set("createAccount", o.value)}
+                        className={`rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice ${
+                          active ? "bg-ice text-ink" : "text-ice-50/80 hover:bg-white/5"
+                        }`}
+                      >
+                        <span className="block text-sm font-semibold">{o.label}</span>
+                        <span className={`block text-xs ${active ? "text-ink/70" : "text-ice-50/50"}`}>
+                          {o.note}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-ice-50/60">
+                  {form.createAccount !== false
+                    ? "Inget lösenord — efter köpet får du en inloggningslänk till din e-post."
+                    : "Du får orderbekräftelse och spårning på mejlen ändå."}{" "}
+                  Har du redan ett konto?{" "}
+                  <Link href="/konto/logga-in" className="text-ice underline">
+                    Logga in
+                  </Link>
+                </p>
+              </fieldset>
+            )}
             <Field
               id="co-email"
               name="email"

@@ -47,7 +47,7 @@ export function emailConfig(): { apiKey: string; from: string; replyTo: string }
   return {
     apiKey,
     from,
-    replyTo: process.env.EMAIL_REPLY_TO?.trim() || "ic3.kontakt@outlook.com",
+    replyTo: process.env.EMAIL_REPLY_TO?.trim() || "ic3.kontakt@gmail.com",
   };
 }
 

@@ -25,6 +25,7 @@ export type JobType =
   | "email.review_request"
   | "email.refund"
   | "email.club_welcome"
+  | "email.account_welcome"
   | "email.contact_notification"
   | "email.admin_alert"
   | "alert.low_stock"

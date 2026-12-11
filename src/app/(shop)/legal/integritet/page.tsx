@@ -59,7 +59,7 @@ export default function PrivacyPage() {
       </ul>
       <p>
         Kontakta oss på{" "}
-        <a href="mailto:ic3.kontakt@outlook.com">ic3.kontakt@outlook.com</a> för
+        <a href="mailto:ic3.kontakt@gmail.com">ic3.kontakt@gmail.com</a> för
         att utöva dina rättigheter.
       </p>
       <h2>6. Säkerhet</h2>

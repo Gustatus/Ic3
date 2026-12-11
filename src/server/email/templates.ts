@@ -12,6 +12,7 @@ import type { ShopSettings } from "../settings";
 import {
   C,
   FONT,
+  absoluteUrl,
   button,
   card,
   esc,
@@ -51,14 +52,26 @@ function orderUrl(ctx: Ctx, order: Order): string {
   return `${ctx.siteUrl}/order/${order.publicToken}`;
 }
 
-function itemsTable(items: Item[]): string {
+const IMG = {
+  orderHero: "/images/email/order-hero.jpg",
+  shippedHero: "/images/email/shipped-hero.jpg",
+  clubHero: "/images/email/club-hero.jpg",
+  capThumb: "/images/email/cap-thumb.jpg",
+};
+
+function img(ctx: Ctx, path: string): string {
+  return absoluteUrl(ctx.siteUrl, path) ?? path;
+}
+
+function itemsTable(ctx: Ctx, items: Item[]): string {
   const body = items
-    .map(
-      (i) =>
-        `<tr><td style="padding:10px 0; border-bottom:1px solid ${C.border}; font-family:${FONT}; font-size:14px; color:${C.light};">${esc(i.title)}${i.variantTitle ? `<br /><span style="font-size:12px; color:${C.text};">${esc(i.variantTitle)} · ${i.quantity} st</span>` : `<br /><span style="font-size:12px; color:${C.text};">${i.quantity} st</span>`}</td><td align="right" valign="top" style="padding:10px 0; border-bottom:1px solid ${C.border}; font-family:${FONT}; font-size:14px; color:${C.light}; white-space:nowrap;">${formatOre(i.lineTotalOre)}</td></tr>`,
-    )
+    .map((i) => {
+      const thumb = absoluteUrl(ctx.siteUrl, i.imageUrl) ?? img(ctx, IMG.capThumb);
+      const meta = `${i.variantTitle ? `${esc(i.variantTitle)} · ` : ""}${i.quantity} st`;
+      return `<tr><td width="72" valign="middle" style="padding:12px 14px 12px 0; border-bottom:1px solid ${C.border};"><img src="${esc(thumb)}" width="64" height="64" alt="" style="display:block; width:64px; height:64px; border:0; border-radius:10px; background-color:#ffffff; object-fit:cover;" /></td><td valign="middle" style="padding:12px 0; border-bottom:1px solid ${C.border}; font-family:${FONT}; font-size:14px; color:${C.light};">${esc(i.title)}<br /><span style="font-size:12px; color:${C.text};">${meta}</span></td><td align="right" valign="middle" style="padding:12px 0; border-bottom:1px solid ${C.border}; font-family:${FONT}; font-size:14px; color:${C.light}; white-space:nowrap;">${formatOre(i.lineTotalOre)}</td></tr>`;
+    })
     .join("");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">${body}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;">${body}</table>`;
 }
 
 function totals(order: Order, settings: ShopSettings): string {
@@ -87,13 +100,15 @@ function addressBlock(order: Order): string {
   return `<div style="margin-top:12px; font-family:${FONT}; font-size:14px; line-height:1.6; color:${C.light};">${lines.map(esc).join("<br />")}</div>`;
 }
 
-function trackingCard(shipment: Shipment, lead: string): string {
-  return card(
+/** Tracking number inside a card: big, monospaced, with the tracking button. */
+function trackingBlock(shipment: Shipment, lead: string): string {
+  return (
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px; border:1px solid ${C.ice}; border-radius:10px;"><tr><td style="padding:18px 20px;">` +
     eyebrow("Spårningsnummer") +
-      `<div style="margin-top:12px; font-family:'Courier New',monospace; font-size:22px; letter-spacing:2px; color:${C.white};">${esc(shipment.trackingNumber)}</div>` +
-      p(lead) +
-      (shipment.trackingUrl ? button("Spåra paketet", shipment.trackingUrl) : ""),
-    { accent: true },
+    `<div style="margin-top:8px; font-family:'Courier New',monospace; font-size:20px; letter-spacing:2px; color:${C.white};">${esc(shipment.trackingNumber)}</div>` +
+    small(esc(lead)) +
+    `</td></tr></table>` +
+    (shipment.trackingUrl ? button("Spåra paketet", shipment.trackingUrl) : "")
   );
 }
 
@@ -119,34 +134,27 @@ export function orderConfirmation(
       eyebrow(`Order #${order.number} · bekräftad`) +
         heading(`Tack, ${name}.`) +
         p(esc(intro)) +
-        button("Följ din order", orderUrl(ctx, order)),
+        (hasTracking
+          ? trackingBlock(
+              shipment!,
+              "Spårningen visar något först när PostNord tagit emot paketet — oftast inom ett dygn.",
+            )
+          : button("Följ din order", orderUrl(ctx, order))),
+      { image: { src: img(ctx, IMG.orderHero), alt: "IC3 Face-Off Cap" } },
     ),
-    hasTracking
-      ? trackingCard(
-          shipment!,
-          "Spårningen börjar visa något först när paketet lämnats in hos PostNord — det kan dröja någon dag.",
-        )
-      : "",
     card(
       eyebrow("Din beställning") +
-        itemsTable(items) +
+        itemsTable(ctx, items) +
         totals(order, ctx.settings) +
-        small(`Betalsätt: ${esc(paymentLabel(order.paymentMethod))}`),
-    ),
-    card(
-      eyebrow("Levereras till") +
+        small(`Betalsätt: ${esc(paymentLabel(order.paymentMethod))}`) +
+        `<div style="margin-top:24px;">${eyebrow("Levereras till")}</div>` +
         addressBlock(order) +
         small(
           `${esc(order.shippingLabel)}. PostNord aviserar via sms till ${esc(order.phone ?? "ditt mobilnummer")}.`,
-        ),
+        ) +
+        (hasTracking ? button("Se din order", orderUrl(ctx, order)) : ""),
     ),
-    card(
-      eyebrow("Bra att veta") +
-        p(
-          `Du har 14 dagars ångerrätt från den dag du tar emot varan. Vill du ångra köpet eller har en fråga — svara bara på det här mejlet. Fullständiga <a href="${esc(ctx.siteUrl)}/legal/villkor" style="color:${C.ice};">köpvillkor</a> finns på sajten.`,
-        ),
-    ),
-  ].filter(Boolean);
+  ];
 
   return {
     subject,
@@ -154,7 +162,11 @@ export function orderConfirmation(
       title: subject,
       preheader: `Vi har din order #${order.number}. Den packas inom 1–3 arbetsdagar.`,
       blocks,
-      footer: { settings: ctx.settings, siteUrl: ctx.siteUrl },
+      footer: {
+        settings: ctx.settings,
+        siteUrl: ctx.siteUrl,
+        reason: "14 dagars ångerrätt från den dag du tar emot varan — svara bara på mejlet.",
+      },
     }),
     text: toText([
       `Tack, ${name}.`,
@@ -185,20 +197,21 @@ export function orderShipped(ctx: Ctx, order: Order, shipment: Shipment | null):
         heading("Nu är den på väg.") +
         p(
           esc(
-            "Paketet har lämnat oss och är hos PostNord. Leveransen tar normalt 2–4 arbetsdagar och PostNord aviserar via sms.",
+            "Paketet har lämnat oss och är hos PostNord. Det kommer normalt inom 2–4 arbetsdagar, direkt i brevlådan.",
           ),
-        ),
+        ) +
+        (shipment?.trackingNumber
+          ? trackingBlock(
+              shipment,
+              "Visar spårningen inget ännu? Det tar ofta några timmar efter inlämning.",
+            )
+          : button("Se din order", orderUrl(ctx, order))),
+      { image: { src: img(ctx, IMG.shippedHero), alt: "IC3 Face-Off Cap" } },
     ),
-    shipment?.trackingNumber
-      ? trackingCard(
-          shipment,
-          "Visar spårningen inget ännu? Det tar ofta några timmar efter inlämning innan första händelsen syns.",
-        )
-      : "",
     card(
       eyebrow("Levereras till") +
         addressBlock(order) +
-        button("Se din order", orderUrl(ctx, order)),
+        (shipment?.trackingNumber ? button("Se din order", orderUrl(ctx, order)) : ""),
     ),
   ].filter(Boolean);
   return {
@@ -256,6 +269,50 @@ export function loginLink(ctx: Ctx, url: string, minutes: number): Rendered {
   };
 }
 
+/**
+ * Sent after a paid order when the customer ticked "Skapa konto" in the
+ * checkout. The link logs them in — owning the inbox is the proof, same as
+ * the ordinary login link.
+ */
+export function accountWelcome(ctx: Ctx, order: Order, url: string, minutes: number): Rendered {
+  const valid = minutes >= 60 ? `${Math.round(minutes / 60)} timmar` : `${minutes} minuter`;
+  const subject = "Ditt konto hos IC3SWEDEN är klart";
+  const blocks = [
+    card(
+      eyebrow("Mitt konto") +
+        heading(`Välkommen, ${order.shipFirstName}.`) +
+        p(
+          esc(
+            "Ditt konto är skapat. Där ser du dina ordrar, spårning och kvitton — och nästa gång fyller kassan i dina uppgifter själv. Inget lösenord: du loggar alltid in med en länk hit till mejlen.",
+          ),
+        ) +
+        button("Logga in på kontot", url) +
+        small(
+          esc(
+            `Länken gäller i ${valid} och fungerar en gång. Senare loggar du in via ${ctx.siteUrl.replace(/^https?:\/\//, "")}/konto.`,
+          ),
+        ),
+    ),
+  ];
+  return {
+    subject,
+    html: renderEmail({
+      title: subject,
+      preheader: "Dina ordrar, spårning och kvitton på ett ställe.",
+      blocks,
+      footer: { settings: ctx.settings, siteUrl: ctx.siteUrl },
+    }),
+    text: toText([
+      `Välkommen, ${order.shipFirstName}.`,
+      "",
+      "Ditt konto hos IC3SWEDEN är skapat. Logga in med länken:",
+      url,
+      "",
+      `Länken gäller i ${valid}. Senare loggar du in via ${ctx.siteUrl}/konto.`,
+    ]),
+  };
+}
+
 /** Sent when someone asks for their order link on /spara-order. */
 export function orderLink(ctx: Ctx, order: Order): Rendered {
   const subject = `Länk till din order #${order.number} — IC3SWEDEN`;
@@ -309,6 +366,7 @@ export function reviewRequest(
         ) +
         links +
         small("Omdömen publiceras med förnamn och märks som verifierat köp."),
+      { image: { src: img(ctx, IMG.clubHero), alt: "IC3 Face-Off Cap" } },
     ),
   ];
   return {
@@ -376,12 +434,13 @@ export function clubWelcome(ctx: Ctx, unsubscribeUrl: string): Rendered {
         heading("Välkommen in i kylan.") +
         p(
           esc(
-            "Du står på listan. Från och med nu får du köplänken till varje drop 24 timmar innan den announceras publikt — och mejl samma dag något är tillbaka i lager.",
+            "Du står på listan. Från och med nu får du köplänken till varje drop 24 timmar innan den släpps publikt — och mejl samma dag något är tillbaka i lager.",
           ),
         ) +
-        p(esc("Inget konto, inget lösenord, ingen avgift. Allt kommer hit till inkorgen.")) +
+        p(esc("Ingen avgift och inget lösenord. Allt kommer hit till inkorgen.")) +
         `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;">${benefit("01", "24 timmar före.", "Köplänken till varje drop innan den blir publik.")}${benefit("02", "Restock-varning.", "Mejl samma dag en slutsåld modell är tillbaka.")}${benefit("03", "Insyn bakom droppen.", "Skisser, prover och datum före alla andra.")}</table>` +
         button("Se vad som finns nu", `${ctx.siteUrl}/shop`),
+      { image: { src: img(ctx, IMG.clubHero), alt: "IC3 Face-Off Cap på isen" } },
     ),
   ];
   return {
@@ -425,6 +484,7 @@ export function campaignMail(
         (campaign.heading ? heading(campaign.heading) : "") +
         paragraphs(campaign.body) +
         (campaign.ctaLabel && campaign.ctaUrl ? button(campaign.ctaLabel, campaign.ctaUrl) : ""),
+      { image: { src: img(ctx, IMG.clubHero), alt: "IC3SWEDEN" } },
     ),
   ];
   return {
@@ -496,7 +556,7 @@ export function adminNewOrder(
       ? p(`<strong style="color:${C.ember};">Kräver åtgärd:</strong> ${esc(order.attention)}`)
       : "") +
     p(label) +
-    itemsTable(items) +
+    itemsTable(ctx, items) +
     totals(order, ctx.settings) +
     `<div style="margin-top:20px;">${eyebrow("Skickas till")}</div>` +
     addressBlock(order) +

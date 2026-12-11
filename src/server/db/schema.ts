@@ -246,6 +246,8 @@ export const orders = pgTable(
     paymentRef: text("payment_ref"),
     paymentMethod: text("payment_method"),
     marketingOptIn: boolean("marketing_opt_in").notNull().default(false),
+    /** Customer chose "Skapa konto" in the checkout: mail a login link once paid. */
+    createAccount: boolean("create_account").notNull().default(false),
     termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
     customerNote: text("customer_note"),
     internalNote: text("internal_note"),

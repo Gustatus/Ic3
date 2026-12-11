@@ -237,6 +237,14 @@ export async function markOrderPaid(
         });
       }
     }
+    if (order.createAccount) {
+      await enqueue(tx, {
+        type: "email.account_welcome",
+        orderId: order.id,
+        payload: { customerId },
+        dedupeKey: `email:account-welcome:${order.id}`,
+      });
+    }
     if (order.marketingOptIn) {
       await enqueue(tx, {
         type: "email.club_welcome",
