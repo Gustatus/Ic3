@@ -3,6 +3,11 @@
 Skriven 17 augusti 2026. Det här dokumentet är kartan: vilket mejl som går ut
 när, var klubben ligger, och hur du ser läget utan att gräva i Shopify.
 
+> **Uppdaterat 11 december 2026:** Shopify används inte längre. Butikens egen
+> backend skickar alla mejl (orderbekräftelse, skickat, klubbvälkomst,
+> kampanjer), med mallarna i `src/server/email/templates.ts`. Shopify-mallarna
+> i `emails/` är borttagna, och avsnitt 2 och 6 nedan är historik.
+
 ---
 
 ## 1. Nuläget innan den här genomgången
@@ -40,8 +45,7 @@ Mall 1–3 ligger färdiga i `emails/` och klistras in som kod. Mall 4 byggs en
 gång i Shopify Email. Mall 5 är den du skickar inför varje drop — det är den
 som gör klubben till något värt att gå med i.
 
-**Steg-för-steg-instruktionerna finns i [`emails/README.md`](../emails/README.md).**
-Räkna med 30–40 minuter för hela inklistringen, en gång.
+Steg-för-steg-instruktionerna låg i `emails/README.md`, som togs bort i december 2026.
 
 ### Vad kunden faktiskt får nu
 
@@ -148,7 +152,7 @@ Inget av det här går att göra från koden. Ordnat efter effekt:
 
 1. **Aktivera välkomstautomatiseringen** (Marknadsföring → Automatiseringar →
    Välkomna nya prenumeranter). Utan den får nya medlemmar ingenting.
-2. **Klistra in de tre aviseringsmallarna** enligt `emails/README.md`.
+2. **Klistra in de tre aviseringsmallarna** (mallarna är borttagna, se ovan).
 3. **Slå på övergiven kassa** (Inställningar → Kassa), 1 timme.
 4. **Sätt `ADMIN_PASSWORD` i Vercel** så översiktssidan går att logga in på.
 5. **Kontrollera avsändarnamn och svarsadress** i Aviseringar.
