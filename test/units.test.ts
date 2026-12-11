@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { esc } from "@/server/email/layout";
 import { clubWelcome, orderConfirmation, orderShipped } from "@/server/email/templates";
+import { isConnectionError, withDbRetry } from "@/server/db/retry";
 import { backoffMs } from "@/server/jobs/queue";
 import { formatOre, parseKronor, vatFromGross } from "@/server/money";
 import { computeTotals } from "@/server/orders/create";
@@ -566,5 +567,36 @@ describe("settings and retries", () => {
     expect(backoffMs(1)).toBe(60_000);
     expect(backoffMs(2)).toBe(5 * 60_000);
     expect(backoffMs(99)).toBe(720 * 60_000);
+  });
+});
+
+describe("database retry", () => {
+  it("recognises a lost connection, also when Drizzle wraps it", () => {
+    const wrapped = Object.assign(new Error("Failed query: insert into orders"), {
+      cause: Object.assign(new Error("write CONNECT_TIMEOUT"), { code: "CONNECT_TIMEOUT" }),
+    });
+    expect(isConnectionError(wrapped)).toBe(true);
+    expect(isConnectionError(Object.assign(new Error("x"), { code: "57P01" }))).toBe(true);
+    expect(isConnectionError(Object.assign(new Error("dup"), { code: "23505" }))).toBe(false);
+    expect(isConnectionError(new Error("plain"))).toBe(false);
+  });
+
+  it("retries once after a lost connection, never after a data error", async () => {
+    let calls = 0;
+    const flaky = async () => {
+      calls++;
+      if (calls === 1) throw Object.assign(new Error("gone"), { code: "CONNECTION_CLOSED" });
+      return "ok";
+    };
+    await expect(withDbRetry(flaky, { delayMs: 0 })).resolves.toBe("ok");
+    expect(calls).toBe(2);
+
+    let dataCalls = 0;
+    const bad = async () => {
+      dataCalls++;
+      throw Object.assign(new Error("dup"), { code: "23505" });
+    };
+    await expect(withDbRetry(bad, { delayMs: 0 })).rejects.toThrow("dup");
+    expect(dataCalls).toBe(1);
   });
 });

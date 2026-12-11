@@ -1,6 +1,7 @@
 import { isReleased } from "@/lib/site";
 import type { ShopCheckoutNext } from "@/lib/types";
 import { startCheckout } from "@/server/checkout";
+import { withDbRetry } from "@/server/db/retry";
 import { CheckoutFailed } from "@/server/orders/create";
 
 import { json, readJson, shopClosed, siteOrigin, tooMany } from "../_lib/guard";
@@ -32,7 +33,11 @@ export async function POST(req: Request) {
   }
 
   try {
-    const started = await startCheckout(body, { origin: siteOrigin(req) });
+    // Safe to repeat: the same checkoutKey returns the same order and payment.
+    const started = await withDbRetry(
+      () => startCheckout(body, { origin: siteOrigin(req) }),
+      { label: "checkout" },
+    );
     if (started.next.kind === "client") {
       // No provider in use finishes the payment inside the page.
       console.error("[shop] betalleverantören svarade med ett flöde kassan inte stöder");
