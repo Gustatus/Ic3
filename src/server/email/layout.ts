@@ -67,6 +67,16 @@ export function card(inner: string, opts: { accent?: boolean } = {}): string {
   return `<tr><td style="padding:0 0 24px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${C.card}; border:1px solid ${border}; border-radius:14px;"><tr><td style="padding:32px;">${inner}</td></tr></table></td></tr>`;
 }
 
+/**
+ * Full-width photo above the first card. 1200×600 source shown at 600 px for
+ * sharp retina rendering. The file must exist on the live site, or the mail
+ * shows an empty box.
+ */
+export function heroImage(siteUrl: string, file: string, alt: string): string {
+  const src = `${siteUrl}/images/ic3-modell/${file}`;
+  return `<tr><td style="padding:0 0 24px 0;"><img src="${esc(src)}" width="600" height="300" alt="${esc(alt)}" style="display:block; width:100%; max-width:600px; height:auto; border:0; border-radius:14px;" /></td></tr>`;
+}
+
 /** Two-column rows: label left, value right. */
 export function rows(pairs: [string, string][], opts: { strongLast?: boolean } = {}): string {
   const body = pairs
