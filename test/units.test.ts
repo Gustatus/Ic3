@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { esc } from "@/server/email/layout";
-import { orderConfirmation } from "@/server/email/templates";
+import { clubWelcome, orderConfirmation, orderShipped } from "@/server/email/templates";
 import { backoffMs } from "@/server/jobs/queue";
 import { formatOre, parseKronor, vatFromGross } from "@/server/money";
 import { computeTotals } from "@/server/orders/create";
@@ -526,6 +526,32 @@ describe("e-mail", () => {
     expect(mail.html).toContain("69,60 kr");
     expect(mail.html).toContain("https://ic3sweden.se/order/tok");
     expect(mail.text).toContain("Totalt: 348 kr");
+  });
+
+  it("gives each customer mail exactly one header photo, from the live photo set", () => {
+    const ctx = { settings: DEFAULT_SETTINGS, siteUrl: "https://ic3sweden.se" };
+    const mails = [
+      orderConfirmation(ctx, order, items, null),
+      orderShipped(ctx, order, null),
+      clubWelcome(ctx, "https://ic3sweden.se/klubb/avregistrera?t=x"),
+    ];
+    for (const mail of mails) {
+      const headers = mail.html.match(/https:\/\/ic3sweden\.se\/images\/ic3-modell\/mejl-hero-[a-z]+\.jpg/g) ?? [];
+      expect(headers).toHaveLength(1);
+      expect(mail.html).not.toContain("/images/email/order-hero");
+    }
+  });
+
+  it("shows product photos in the confirmation as small optimized thumbnails", () => {
+    const mail = orderConfirmation(
+      { settings: DEFAULT_SETTINGS, siteUrl: "https://ic3sweden.se" },
+      order,
+      items.map((i) => ({ ...i, imageUrl: "/images/limited-drop/KepsD3.jpeg" })),
+      null,
+    );
+    expect(mail.html).toContain(
+      "https://ic3sweden.se/_next/image?url=%2Fimages%2Flimited-drop%2FKepsD3.jpeg&amp;w=128&amp;q=75",
+    );
   });
 });
 

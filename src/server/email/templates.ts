@@ -64,10 +64,22 @@ function img(ctx: Ctx, path: string): string {
   return absoluteUrl(ctx.siteUrl, path) ?? path;
 }
 
+/**
+ * A 64 px product thumbnail. The site's own photos are full-size packshots
+ * (up to 1.5 MB), so they go through the image optimizer at 128 px (retina);
+ * it answers with JPEG to mail clients that don't accept WebP.
+ */
+function thumbUrl(ctx: Ctx, path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  const local = `/${path.replace(/^\//, "")}`;
+  return `${ctx.siteUrl.replace(/\/$/, "")}/_next/image?url=${encodeURIComponent(local)}&w=128&q=75`;
+}
+
 function itemsTable(ctx: Ctx, items: Item[]): string {
   const body = items
     .map((i) => {
-      const thumb = absoluteUrl(ctx.siteUrl, i.imageUrl) ?? img(ctx, IMG.capThumb);
+      const thumb = thumbUrl(ctx, i.imageUrl) ?? img(ctx, IMG.capThumb);
       const meta = `${i.variantTitle ? `${esc(i.variantTitle)} · ` : ""}${i.quantity} st`;
       return `<tr><td width="72" valign="middle" style="padding:12px 14px 12px 0; border-bottom:1px solid ${C.border};"><img src="${esc(thumb)}" width="64" height="64" alt="" style="display:block; width:64px; height:64px; border:0; border-radius:10px; background-color:#ffffff; object-fit:cover;" /></td><td valign="middle" style="padding:12px 0; border-bottom:1px solid ${C.border}; font-family:${FONT}; font-size:14px; color:${C.light};">${esc(i.title)}<br /><span style="font-size:12px; color:${C.text};">${meta}</span></td><td align="right" valign="middle" style="padding:12px 0; border-bottom:1px solid ${C.border}; font-family:${FONT}; font-size:14px; color:${C.light}; white-space:nowrap;">${formatOre(i.lineTotalOre)}</td></tr>`;
     })
