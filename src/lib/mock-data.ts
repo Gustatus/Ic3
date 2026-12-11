@@ -13,7 +13,7 @@ const dropImages = [
   "/images/limited-drop/KepsD.jpeg",
 ];
 
-// The cap worn, cut out on white (1600×1600). Gallery only — the 360° viewer
+// The cap worn, cut out on white (1600×1600). Gallery only — the angle viewer
 // keeps the studio packshots, since it plays its images as rotation frames.
 const wornImages = [
   { src: "/images/ic3-modell/produkt-01.jpg", alt: "IC3 Face-Off Cap på huvudet, framifrån" },
@@ -49,9 +49,15 @@ export const mockProducts: Product[] = [
       ...dropImages.map((src, i) => makeImage(src, `IC3 Face-Off Cap angle ${i + 1}`)),
       ...wornImages.map((w) => makeImage(w.src, w.alt, 1600, 1600)),
     ],
-    turntableImages: dropImages.map((src, i) =>
-      makeImage(src, `IC3 Face-Off Cap rotation ${i + 1}`),
-    ),
+    // Angle viewer: the packshots in turning order, without the two smaller
+    // duplicates (KepsD, KepsD2) and the second stripe close-up (KepsD5).
+    turntableImages: [
+      makeImage("/images/limited-drop/KepsD3.jpeg", "IC3 Face-Off Cap framifrån"),
+      makeImage("/images/limited-drop/KepsD1.jpeg", "IC3 Face-Off Cap snett från sidan"),
+      makeImage("/images/limited-drop/KepsD7.jpeg", "IC3 Face-Off Cap, IC3-broderiet på sidan"),
+      makeImage("/images/limited-drop/KepsD4.jpeg", "IC3 Face-Off Cap bakifrån, de tre ränderna"),
+      makeImage("/images/limited-drop/KepsD6.jpeg", "IC3 Face-Off Cap, närbild på frontbroderiet"),
+    ],
     options: [{ name: "Size", values: ["One size"] }],
     variants: [
       {
