@@ -17,6 +17,7 @@ import {
   esc,
   eyebrow,
   heading,
+  heroImage,
   p,
   paragraphs,
   renderEmail,
@@ -115,6 +116,7 @@ export function orderConfirmation(
     : "Betalningen är klar och vi har börjat plocka din order. Du får ett mejl med spårningsnummer så fort paketet lämnar oss — normalt inom 1–3 arbetsdagar.";
 
   const blocks = [
+    heroImage(ctx.siteUrl, "mejl-hero-order.jpg", "IC3 Face-Off Cap"),
     card(
       eyebrow(`Order #${order.number} · bekräftad`) +
         heading(`Tack, ${name}.`) +
@@ -180,6 +182,7 @@ export function orderConfirmation(
 export function orderShipped(ctx: Ctx, order: Order, shipment: Shipment | null): Rendered {
   const subject = `Din order #${order.number} är på väg — IC3SWEDEN`;
   const blocks = [
+    heroImage(ctx.siteUrl, "mejl-hero-skickad.jpg", "IC3 Face-Off Cap"),
     card(
       eyebrow(`Order #${order.number} · skickad`) +
         heading("Nu är den på väg.") +
@@ -371,6 +374,7 @@ export function clubWelcome(ctx: Ctx, unsubscribeUrl: string): Rendered {
   const benefit = (n: string, title: string, body: string) =>
     `<tr><td valign="top" style="padding:10px 14px 10px 0; font-family:${FONT}; font-size:13px; color:${C.ice};">${n}</td><td style="padding:10px 0; font-family:${FONT}; font-size:14px; line-height:1.55; color:${C.text};"><strong style="color:${C.light};">${esc(title)}</strong> ${esc(body)}</td></tr>`;
   const blocks = [
+    heroImage(ctx.siteUrl, "mejl-hero-klubb.jpg", "IC3 Face-Off Cap"),
     card(
       eyebrow("IC3 Klubb") +
         heading("Välkommen in i kylan.") +
