@@ -176,6 +176,21 @@ Booking API. Den som har PostNord-inloggningen gör detta:
 3. PostNord skriver att etiketter för brevtjänster ska godkännas av dem innan
    skarp drift. Räkna med att de vill se en testetikett.
 
+**Läget 2026-12-11: automatisk bokning är i drift.** PostNord
+(Christopher Hedqvist, Kundintegration) godkände testbokningen
+UU884647990SE och gav `applicationId` 2956 med namnet "Ferdin Sweden AB".
+I Production är satt: `POSTNORD_API_KEY` (från developer.postnord.com),
+`POSTNORD_CUSTOMER_NUMBER=20969705`, `POSTNORD_APPLICATION_ID=2956`,
+`POSTNORD_APPLICATION_NAME="Ferdin Sweden AB"` och `POSTNORD_ENV=production`.
+Obs: rätt kundnummer är **20969705** — 93696097 (Företagsportalen) nekades.
+
+Varje betald order bokas som *Home Small Prio* (86) med 250 g packad vikt.
+*Home Small* (11) är cirka 3 kr billigare per paket och räcker för löftet
+2–4 arbetsdagar; tjänsten väljs i `src/server/settings.ts`. Kontrollera att
+den första riktiga ordern fick spårningsnummer och etikett-PDF.
+
+Manuellt läge nedan gäller om nyckeln tas bort eller en bokning misslyckas.
+
 **Tills dess fungerar butiken i manuellt läge**, precis som idag fast med
 bättre stöd: ordern dyker upp under *Packa & skicka*, ni bokar fraktsedeln i
 PostNord Portal som vanligt, klistrar in spårningsnumret på ordern — och
