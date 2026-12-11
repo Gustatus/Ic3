@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   const own = isOwnBackend && isDbConfigured;
   if (!own && !isAdminConfigured) {
     return NextResponse.json(
-      { error: "Kontaktformuläret är inte konfigurerat ännu. Mejla oss direkt på ic3.kontakt@outlook.com." },
+      { error: "Kontaktformuläret är inte konfigurerat ännu. Mejla oss direkt på ic3.kontakt@gmail.com." },
       { status: 503 },
     );
   }
@@ -89,7 +89,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("[contact] error", err);
     return NextResponse.json(
-      { error: "Kunde inte skicka meddelandet just nu. Mejla oss gärna direkt på ic3.kontakt@outlook.com." },
+      { error: "Kunde inte skicka meddelandet just nu. Mejla oss gärna direkt på ic3.kontakt@gmail.com." },
       { status: 502 },
     );
   }

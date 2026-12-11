@@ -242,7 +242,7 @@ describe("contact form", () => {
     const mail = (await db().select().from(emails)).find(
       (m) => m.template === "contact_notification",
     )!;
-    expect(mail.toAddress).toBe("ic3.kontakt@outlook.com");
+    expect(mail.toAddress).toBe("ic3.kontakt@gmail.com");
     expect(mail.html).toContain("Passar 61 cm?");
   });
 });
@@ -541,6 +541,25 @@ describe("discount codes — in the checkout", () => {
       ),
     );
     expect(other).toMatchObject({ code: "discount" });
+  });
+
+  it("mails a working login link after a paid order when the customer chose an account", async () => {
+    const { variant } = await seedCap(3);
+    const withAccount = await paidOrder(variant.id, { createAccount: true });
+    await paidOrder(variant.id, { email: "gast@example.com", createAccount: false });
+    await runDueJobs({});
+    const welcome = (await db().select().from(emails)).filter((m) => m.template === "account_welcome");
+    expect(welcome).toHaveLength(1);
+    expect(welcome[0].orderId).toBe(withAccount);
+    const link = welcome[0].html.match(/konto\/verifiera\?t=([\w-]+)/)?.[1];
+    expect(link).toBeTruthy();
+    const session = await consumeLoginToken(link!);
+    expect(session).not.toBeNull();
+    // Paying twice for the same order event must not mail twice.
+    await runDueJobs({});
+    expect(
+      (await db().select().from(emails)).filter((m) => m.template === "account_welcome"),
+    ).toHaveLength(1);
   });
 
   it("logs a deleted customer out and keeps them out", async () => {

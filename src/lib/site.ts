@@ -21,7 +21,7 @@ export const siteConfig = {
   description:
     "IC3SWEDEN är klädmärket för dig som lever för hockeykulturen – på och utanför isen. Designat i Sverige, släppt i droppar.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://ic3sweden.se",
-  email: "ic3.kontakt@outlook.com",
+  email: "ic3.kontakt@gmail.com",
   legalEntity: "FerdinSweden AB",
   locale: "sv-SE",
   currency: "SEK",

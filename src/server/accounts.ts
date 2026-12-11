@@ -73,6 +73,26 @@ export async function requestLoginLink(
 }
 
 /**
+ * A fresh single-use login link for a known customer — for the "Skapa konto"
+ * mail after checkout. The caller mails it; nothing is sent here.
+ */
+export const WELCOME_LINK_MINUTES = 24 * 60;
+
+export async function createLoginUrl(
+  customerId: string,
+  minutes: number = WELCOME_LINK_MINUTES,
+  db: Db = getDb(),
+): Promise<string> {
+  const token = randomToken(32);
+  await db.insert(customerLoginTokens).values({
+    customerId,
+    tokenHash: hash(token),
+    expiresAt: new Date(Date.now() + minutes * 60_000),
+  });
+  return `${siteUrl()}/konto/verifiera?t=${token}`;
+}
+
+/**
  * Trades a login link for a session. The link works once: it is marked used
  * in the same statement that finds it, so two clicks cannot both succeed.
  */
@@ -134,6 +154,26 @@ export async function endSession(sessionToken: string | undefined, db: Db = getD
 /** Logs the customer out everywhere — every browser, every device. */
 export async function endAllSessions(customerId: string, db: Db = getDb()): Promise<void> {
   await db.delete(customerSessions).where(eq(customerSessions.customerId, customerId));
+}
+
+/** Details to fill the checkout with: the profile plus the last delivery address. */
+export async function checkoutPrefill(customer: AccountCustomer, db: Db = getDb()) {
+  const [last] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.email, customer.email))
+    .orderBy(desc(orders.createdAt))
+    .limit(1);
+  return {
+    email: customer.email,
+    firstName: customer.firstName ?? last?.shipFirstName ?? "",
+    lastName: customer.lastName ?? last?.shipLastName ?? "",
+    phone: customer.phone ?? last?.phone ?? "",
+    address1: last?.shipAddress1 ?? "",
+    address2: last?.shipAddress2 ?? "",
+    postalCode: last?.shipPostalCode ?? "",
+    city: last?.shipCity ?? "",
+  };
 }
 
 /**

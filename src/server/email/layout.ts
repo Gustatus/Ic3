@@ -62,19 +62,20 @@ export function button(label: string, href: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;"><tr><td align="center" bgcolor="${C.ice}" style="border-radius:4px;"><a href="${esc(href)}" style="display:inline-block; padding:15px 34px; font-family:${FONT}; font-size:14px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:${C.bg}; text-decoration:none;">${esc(label)}</a></td></tr></table>`;
 }
 
-export function card(inner: string, opts: { accent?: boolean } = {}): string {
+export function card(inner: string, opts: { accent?: boolean; image?: { src: string; alt: string } } = {}): string {
   const border = opts.accent ? C.ice : C.border;
-  return `<tr><td style="padding:0 0 24px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${C.card}; border:1px solid ${border}; border-radius:14px;"><tr><td style="padding:32px;">${inner}</td></tr></table></td></tr>`;
+  // A photo across the top of the card. Fixed 2:1, so it never jumps while loading.
+  const image = opts.image
+    ? `<tr><td style="padding:0; line-height:0; font-size:0;"><img src="${esc(opts.image.src)}" width="600" alt="${esc(opts.image.alt)}" style="display:block; width:100%; max-width:600px; height:auto; border:0; border-radius:14px 14px 0 0;" /></td></tr>`
+    : "";
+  return `<tr><td style="padding:0 0 24px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${C.card}; border:1px solid ${border}; border-radius:14px; overflow:hidden;">${image}<tr><td style="padding:32px;">${inner}</td></tr></table></td></tr>`;
 }
 
-/**
- * Full-width photo above the first card. 1200×600 source shown at 600 px for
- * sharp retina rendering. The file must exist on the live site, or the mail
- * shows an empty box.
- */
-export function heroImage(siteUrl: string, file: string, alt: string): string {
-  const src = `${siteUrl}/images/ic3-modell/${file}`;
-  return `<tr><td style="padding:0 0 24px 0;"><img src="${esc(src)}" width="600" height="300" alt="${esc(alt)}" style="display:block; width:100%; max-width:600px; height:auto; border:0; border-radius:14px;" /></td></tr>`;
+/** Absolute URL for an image path, so mail clients can load it. */
+export function absoluteUrl(siteUrl: string, path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${siteUrl.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
 }
 
 /** Two-column rows: label left, value right. */

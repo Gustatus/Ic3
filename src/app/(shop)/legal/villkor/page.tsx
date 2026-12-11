@@ -52,7 +52,7 @@ export default function TermsPage() {
       <h2>6. Garanti &amp; reklamation</h2>
       <p>
         Vid fel på vara följer vi svensk konsumentlagstiftning. Kontakta oss på{" "}
-        <a href="mailto:ic3.kontakt@outlook.com">ic3.kontakt@outlook.com</a> om
+        <a href="mailto:ic3.kontakt@gmail.com">ic3.kontakt@gmail.com</a> om
         du vill reklamera en produkt.
       </p>
       <h2>7. Ansvarsbegränsning</h2>

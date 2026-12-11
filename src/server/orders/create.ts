@@ -58,6 +58,8 @@ export const checkoutSchema = z.object({
   shippingMethod: z.string().max(60),
   acceptTerms: z.literal(true),
   marketingOptIn: z.boolean().optional().default(false),
+  /** "Skapa konto" in the checkout — a login link is mailed once the order is paid. */
+  createAccount: z.boolean().optional().default(false),
   /** Customer confirmed that the address really has no house number. */
   confirmNoHouseNumber: z.boolean().optional().default(false),
   customerNote: z.string().max(500).optional().default(""),
@@ -318,6 +320,7 @@ export async function createOrder(
         ...totals,
         discountCode,
         marketingOptIn: input.marketingOptIn,
+        createAccount: input.createAccount,
         termsAcceptedAt: new Date(),
         customerNote: input.customerNote.trim() || null,
         reservationExpiresAt: new Date(
